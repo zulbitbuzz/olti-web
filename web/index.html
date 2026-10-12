@@ -31,21 +31,17 @@
 </div>
 <div id="app" class="hide">
  <aside>
-  <div class="brand"><div class="logo">B</div><div class="nm"><b class="situs">bitbuzzproduction-local</b><span class="sub">studio</span></div></div>
+  <div class="brand"><div class="logo">B</div><div class="nm"><b class="situs">bitbuzzproduction-local</b><span class="sub" id="brandVer">studio</span></div></div>
   <div class="kats" id="kats"></div>
   <nav id="nav"></nav>
   <div class="saya">
-   <div class="sayaMenu hide" id="sayaMenu">
-    <div class="m kecil" data-t>Bahasa</div>
-    <div class="seg"><button class="sm" data-lang="id">ID</button><button class="sm" data-lang="en">EN</button><button class="sm" data-lang="ko">KR</button></div>
-    <button class="baris" id="tema"></button>
-    <button class="baris" id="keluar"><span class="ik" id="ikKeluar"></span><span data-t>Keluar</span></button>
+   <div class="kartuSaya">
+    <button class="sm logBtn" id="btnLog" title="Update log">Update log</button>
+    <div class="profil"><span class="avatar" id="sInisial">?</span><span class="nm"><span class="nama" id="sNama"></span><span class="pill" id="sPeran"></span></span></div>
+    <div class="m kecil versiTeks" id="sVersi"></div>
+    <div class="row tombolSaya"><button class="sm" id="btnSegar" title="Muat ulang"><span data-t>⟳ Segarkan</span></button><button class="sm" id="keluar" title="Keluar"><span data-t>Keluar</span></button></div>
+    <div class="seg"><button class="sm" data-lang="id" title="Bahasa Indonesia">ID</button><button class="sm" data-lang="en" title="English">EN</button><button class="sm" data-lang="ko" title="한국어">KR</button><button class="sm" id="tema" title="Gelap / Terang"></button></div>
    </div>
-   <button class="profil" id="profil" title="Akun">
-    <span class="avatar" id="sInisial">?</span>
-    <span class="nm"><span class="nama" id="sNama"></span><span class="pill" id="sPeran"></span></span>
-    <span class="ik titik" id="ikTitik"></span>
-   </button>
   </div>
  </aside>
  <section class="kanan">
@@ -57,6 +53,7 @@
   <main id="isi"></main>
  </section>
 </div>
+<div id="logBox" class="hide"><div class="card logKartu"><div class="row" style="justify-content:space-between"><b id="logJudul">Update log</b><button class="sm" id="logTutup" data-t>Tutup</button></div><div id="logIsi"></div></div></div>
 <script src="/static/i18n.js"></script>
 <script src="/static/app.js"></script>
 </body>

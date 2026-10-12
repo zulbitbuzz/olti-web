@@ -57,7 +57,11 @@ const KAMUS={en:{
 'Thumbnail ada':'Thumbnail ready','Thumbnail belum ada':'No thumbnail yet','Peran':'Role','Suara':'Voice','Ciri':'Looks','Belum ada seri':'No series yet','Seri dibuat otomatis saat video pertama diterjemahkan.':'A series is created when its first video is translated.',
 'Semua PC yang bisa menjalankan Dubbing. Yang tersambung diperiksa langsung.':'Every PC that can run Dubbing. Connected ones are checked now.','Tersambung':'Connected','Belum tersambung':'Not connected',
 'Sedang memeriksa…':'Checking…','Nyalakan MULAI_PANEL_DUBBING.vbs di PC ini.':'Start MULAI_PANEL_DUBBING.vbs on this PC.','Coba Claude lagi':'Try Claude again',
-'Claude gagal menyelesaikan video ini dua kali. Log di PC:':'Claude failed this video twice. Log on the PC:'
+'Claude gagal menyelesaikan video ini dua kali. Log di PC:':'Claude failed this video twice. Log on the PC:',
+'Update log':'Update log','Tutup':'Close','⟳ Segarkan':'⟳ Refresh','Versi website':'Website version','Unggah video dari komputer ini':'Upload a video from this computer',
+'Klik atau tarik berkas .mp4 ke sini — dikirim ke PC yang dipilih':'Click or drop an .mp4 here — it is sent to the chosen PC','atau':'or',
+'Folder atau file video yang sudah ada di PC itu':'Video folder or file already on that PC','Hanya berkas .mp4.':'Only .mp4 files.','Mengunggah…':'Uploading…',
+'Memasukkan ke antrean…':'Adding to the queue…','Server website belum versi v4.0. Nyalakan ulang website (MULAI_WEBSITE.vbs) lalu muat ulang halaman ini.':'The website server is not v4.0 yet. Restart the website (MULAI_WEBSITE.vbs), then reload this page.'
 },ko:{
 'Masuk ke Bitbuzz OLTI':'Bitbuzz OLTI 로그인','Masuk ke':'로그인 ·','Nama pengguna':'사용자 이름','Password':'비밀번호','Masuk':'로그인',
 'Belum punya ID? Minta tautan undangan ke admin.':'ID가 없나요? 관리자에게 초대 링크를 요청하세요.','ID':'ID','Buat ID dan password':'ID와 비밀번호 만들기','ID (untuk masuk)':'ID (로그인용)','Simpan':'저장',
@@ -116,7 +120,11 @@ const KAMUS={en:{
 'Thumbnail ada':'썸네일 있음','Thumbnail belum ada':'썸네일 없음','Peran':'배역','Suara':'목소리','Ciri':'외형','Belum ada seri':'아직 시리즈가 없습니다','Seri dibuat otomatis saat video pertama diterjemahkan.':'첫 영상을 번역할 때 시리즈가 자동으로 생깁니다.',
 'Semua PC yang bisa menjalankan Dubbing. Yang tersambung diperiksa langsung.':'더빙을 돌릴 수 있는 모든 PC. 연결된 PC 는 바로 점검합니다.','Tersambung':'연결됨','Belum tersambung':'연결 안 됨',
 'Sedang memeriksa…':'점검 중…','Nyalakan MULAI_PANEL_DUBBING.vbs di PC ini.':'이 PC 에서 MULAI_PANEL_DUBBING.vbs 를 실행하세요.','Coba Claude lagi':'Claude 다시 시도',
-'Claude gagal menyelesaikan video ini dua kali. Log di PC:':'Claude 가 이 영상을 두 번 실패했습니다. PC 의 로그:'
+'Claude gagal menyelesaikan video ini dua kali. Log di PC:':'Claude 가 이 영상을 두 번 실패했습니다. PC 의 로그:',
+'Update log':'업데이트 내역','Tutup':'닫기','⟳ Segarkan':'⟳ 새로고침','Versi website':'웹사이트 버전','Unggah video dari komputer ini':'이 컴퓨터에서 영상 올리기',
+'Klik atau tarik berkas .mp4 ke sini — dikirim ke PC yang dipilih':'.mp4 를 클릭하거나 끌어다 놓으세요 — 고른 PC 로 보냅니다','atau':'또는',
+'Folder atau file video yang sudah ada di PC itu':'그 PC 에 이미 있는 영상 폴더 또는 파일','Hanya berkas .mp4.':'.mp4 파일만 됩니다.','Mengunggah…':'올리는 중…',
+'Memasukkan ke antrean…':'대기열에 넣는 중…','Server website belum versi v4.0. Nyalakan ulang website (MULAI_WEBSITE.vbs) lalu muat ulang halaman ini.':'웹사이트 서버가 아직 v4.0 이 아닙니다. 웹사이트를 다시 켠 뒤(MULAI_WEBSITE.vbs) 이 페이지를 새로고침하세요.'
 }};
 let LANG='id';try{LANG=localStorage.getItem('oltiweb_bahasa')||'id'}catch(e){}
 function t(s){return LANG!=='id'&&KAMUS[LANG]&&KAMUS[LANG][s]||s}

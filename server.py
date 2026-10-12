@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from oltiweb import config, auth as auth_mod, olti as olti_mod, api as api_mod, relay as relay_mod
 
 ROOT = Path(__file__).resolve().parent
+VERSI = 'v4.0'   # website version shown at the bottom of the menu (v4.0 = new look + Dubbing category, 2026-10-12)
 WEB = ROOT / 'web'
 LOGS = ROOT / 'logs'
 COOKIE = 'olti_sesi'
@@ -151,11 +152,12 @@ def make_handler(app):
             u = urlparse(self.path); m = DUB_RE.match(u.path); editor, rest = m.group(1), m.group(2)
             p = self.person()
             if not p: return self.send_json(401, {'ok': False, 'error': 'Silakan masuk dulu.'})
-            body = self.raw_body() if method == 'POST' else b''
+            # a video uploaded from the browser goes to that PC in 8 MB parts (/unggah), everything else is small JSON
+            body = self.raw_body(MAX_PART if rest == '/unggah' else MAX_BODY) if method == 'POST' else b''
             try: a = app.dub.request(editor, method, rest, u.query, body, timeout=180, range_=self.headers.get('Range') if rest == '/berkas' else None)
             except relay_mod.Offline as e:
                 return self.send_json(503, {'ok': False, 'error': DUB_OFFLINE if 'belum tersambung' in str(e) else str(e)})
-            if method == 'POST': log(f'dub {editor} {rest} oleh {p["user"]} -> {a["status"]}')
+            if method == 'POST' and rest != '/unggah': log(f'dub {editor} {rest} oleh {p["user"]} -> {a["status"]}')
             return self.send_raw(a['status'], a['ctype'], a['body'], kind='api', extra=a.get('headers'))
 
         def dub_relay(self, path):
@@ -198,7 +200,7 @@ def make_handler(app):
                                                 'saran_id': (app.auth.users[user].get('login_id') or user) if user else '',
                                                 'min_id': auth_mod.MIN_ID, 'min_password': app.auth.min_password})
                 p = self.person()
-                if path == '/api/saya': return self.send_json(200, {'ok': True, 'masuk': bool(p), 'saya': app.api.me(p) if p else None, 'situs': app.cfg['nama_situs']})
+                if path == '/api/saya': return self.send_json(200, {'ok': True, 'masuk': bool(p), 'saya': app.api.me(p) if p else None, 'situs': app.cfg['nama_situs'], 'versi': VERSI})
                 if not p: return self.send_json(401, {'ok': False, 'error': 'Silakan masuk dulu.'})
                 if path == '/api/dasbor': return self.send_json(200, dict(app.api.dashboard(p), ok=True))
                 if path == '/api/riwayat': return self.send_json(200, dict(app.api.history(p, q.get('editor')), ok=True))

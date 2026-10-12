@@ -4,6 +4,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function api(path,body){const r=await fetch(path,{method:body?'POST':'GET',headers:Object.assign({'X-OLTI':'1'},body?{'Content-Type':'application/json'}:{}),body:body?JSON.stringify(body):undefined,credentials:'same-origin'});
  let j={};try{j=await r.json()}catch(e){}if(r.status===401&&!path.startsWith('/api/masuk')){tampilMasuk();throw new Error(j.error||'Silakan masuk dulu.')}
+ if(r.status===404&&path.startsWith('/api/dub'))throw new Error(t('Server website belum versi v4.0. Nyalakan ulang website (MULAI_WEBSITE.vbs) lalu muat ulang halaman ini.'));
  if(!r.ok||j.ok===false)throw new Error(j.error||('HTTP '+r.status));return j}
 // ----- time in WIB -----
 function wibDate(v){if(v==null||v==='')return null;const d=new Date(typeof v==='number'?v*1000:v);return isNaN(d)?null:d}
@@ -45,14 +46,25 @@ const IKON={home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 
  trend:'<path d="m3 17 6-6 4 4 8-8M15 7h6v6"/>'};
 const ic=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IKON[n]||''}</svg>`;
 // Theme: light by default (the new look). 'oltiweb_tema' stays because pc_shim.js / putar.js pass it on to the PC pages.
-function tema(x){document.documentElement.dataset.theme=x;$('tema').innerHTML=`<span class="ik">${ic(x==='light'?'moon':'sun')}</span><span>${esc(t(x==='light'?'Mode gelap':'Mode terang'))}</span>`;
+function tema(x){document.documentElement.dataset.theme=x;$('tema').innerHTML=ic(x==='light'?'moon':'sun');$('tema').title=t(x==='light'?'Mode gelap':'Mode terang');
  try{localStorage.setItem('oltiweb_tema2',x);localStorage.setItem('oltiweb_tema',x)}catch(e){}}
 $('tema').addEventListener('click',()=>{tema(document.documentElement.dataset.theme==='light'?'dark':'light');if(HAL==='aplikasi')buka(HAL)});
 try{tema(localStorage.getItem('oltiweb_tema2')||'light')}catch(e){tema('light')}
-$('ciut').innerHTML=ic('menu');$('muat').innerHTML=ic('refresh');$('ikKeluar').innerHTML=ic('logout');$('ikTitik').innerHTML=ic('more');tandaiBahasa();
-$('profil').addEventListener('click',e=>{e.stopPropagation();$('sayaMenu').classList.toggle('hide')});
-document.addEventListener('click',e=>{if(!$('sayaMenu').contains(e.target))$('sayaMenu').classList.add('hide')});
+$('ciut').innerHTML=ic('menu');$('muat').innerHTML=ic('refresh');tandaiBahasa();
 $('muat').addEventListener('click',()=>{if(SAYA)buka(HAL)});
+$('btnSegar').addEventListener('click',()=>location.reload());
+// ----- version + update log (like the OLTI app: shown once after a new version, again from the button) -----
+let VERSI='';
+const UPDATE_LOG=[['v4.0','12 Okt 2026',['Tampilan baru seluruh website: terang dan bersih, kotak pilihan kategori di atas menu, beranda per kategori, mode gelap tetap ada.',
+ 'Kategori baru Dubbing CN→KO: unggah video atau tempel folder, pilih PC, lalu semua tahap berjalan sendiri (mesin PC + Claude otomatis + render + CapCut).',
+ 'Antrean dubbing tiap PC terlihat langsung (diperbarui 5 detik), hasil bisa diputar dan diunduh dari browser, beserta judul dan prompt thumbnail (KO · 中文 · ID).',
+ 'Halaman Seri (nama tokoh dan suara tetap) dan Kesiapan PC (ffmpeg, Python, Typecast, CapCut, Claude Code).',
+ 'Pojok kiri bawah seperti aplikasi OLTI: versi website, Segarkan, Update log, bahasa dan tema.']]];
+function bukaLog(){$('logJudul').textContent=t('Update log')+' · '+VERSI;
+ $('logIsi').innerHTML=UPDATE_LOG.map(([v,tgl,isi])=>`<div class="logVer"><b>${esc(v)}</b> <span class="m kecil">${esc(tgl)}</span><ul>${isi.map(x=>`<li>${esc(t(x))}</li>`).join('')}</ul></div>`).join('');
+ $('logBox').classList.remove('hide');try{localStorage.setItem('oltiweb_log_dilihat',VERSI)}catch(e){}}
+$('btnLog').addEventListener('click',bukaLog);$('logTutup').addEventListener('click',()=>$('logBox').classList.add('hide'));
+$('logBox').addEventListener('click',e=>{if(e.target===$('logBox'))$('logBox').classList.add('hide')});
 // ----- pages -----
 let HAL='',TIMER=null;
 // Categories (switcher at the top of the menu): id, name, small sub-label, icon, pages [key, label, icon, tag].
@@ -74,7 +86,7 @@ function nav(){const kat=katDari(HAL);
 function ciut(x){$('app').classList.toggle('ciut',x)}
 $('ciut').addEventListener('click',()=>ciut(!$('app').classList.contains('ciut')));
 async function buka(h){HAL=h;nav();clearInterval(TIMER);try{sessionStorage.setItem('oltiweb_hal',h)}catch(e){}
- $('isi').classList.toggle('penuh',h==='aplikasi');ciut(h==='aplikasi');$('sayaMenu').classList.add('hide');
+ $('isi').classList.toggle('penuh',h==='aplikasi');ciut(h==='aplikasi');
  $('isi').innerHTML=`<div class="m">${t('Sedang memuat…')}</div>`;
  const H={olti_beranda:hOltiBeranda,aplikasi:hAplikasi,dasbor:hDasbor,riwayat:hRiwayat,naskah:hNaskah,kandidat:hKandidat,pengguna:hPengguna,
   dub_beranda:hDubBeranda,dub_buat:hDubBuat,dub_antrean:hDubAntrean,dub_hasil:hDubHasil,dub_seri:hDubSeri,dub_pc:hDubPc};
@@ -122,19 +134,39 @@ const langkah=s=>{const m=String(s||'').match(/^(.*?)(_Part\d+of\d+)?$/);return 
 function tahapHtml(st){const i=(DST[st]||['','',0])[2];return `<div class="tahap">${TAHAP.map((n,k)=>`<span class="${i<0?'':k<i?'lewat':k===i?'kini':''}">${esc(t(n))}</span>`).join('')}</div>`}
 const namaVideo=v=>String(v||'').split(/[\\/]/).pop();
 async function hDubBuat(){const pcs=await dubPcs();const pc=pcs.find(p=>p.id===DUBPC);
+ const hidup=!!(pc&&pc.tersambung);
  $('isi').innerHTML=`<h2>${t('Buat dubbing')}</h2><p class="lead">${t('Video Mandarin (suara + subtitle tertanam) diproses di PC yang dipilih. Semua tahap berjalan sendiri sampai hasil siap.')}</p>
   <div class="dua"><div class="card"><h3>${t('Video')}</h3>${pcPilih(pcs)}
-   <label class="lbl">${t('Folder atau file video di PC itu')}<input id="dPath" placeholder="D:\\Video\\Seri A\\Episode 1"></label>
-   <label class="lbl">${t('Folder proyek (opsional)')}<input id="dProj" placeholder="${esc(t('Kosongkan: dicari otomatis (folder yang berisi series)'))}"></label>
-   <div class="row" style="margin-top:6px"><button class="p" id="dMulai" ${pc&&pc.tersambung?'':'disabled'}>${t('Masukkan ke antrean')}</button><span id="dPesan" class="m kecil"></span></div>
-   ${pc&&!pc.tersambung?`<div class="b wr" style="margin-top:10px">${esc(t('Panel Dubbing di PC ini belum tersambung.'))}</div>`:''}</div>
+   ${hidup?'':`<div class="b wr" style="margin-bottom:10px">${esc(t('Panel Dubbing di PC ini belum tersambung.'))}</div>`}
+   <label class="dropzone ${hidup?'':'mati'}" id="dZone"><input type="file" id="dFile" accept="video/mp4,.mp4" ${hidup?'':'disabled'}>
+    <span class="bulat">${ic('upload')}</span><b>${t('Unggah video dari komputer ini')}</b><span class="m kecil" id="dFileNama">${t('Klik atau tarik berkas .mp4 ke sini — dikirim ke PC yang dipilih')}</span>
+    <span class="progres hide" id="dProg"><i id="dProgBar"></i></span></label>
+   <div class="atau"><span>${t('atau')}</span></div>
+   <label class="lbl">${t('Folder atau file video yang sudah ada di PC itu')}<input id="dPath" placeholder="D:\\Video\\Seri A\\Episode 1" ${hidup?'':'disabled'}></label>
+   <label class="lbl">${t('Folder proyek (opsional)')}<input id="dProj" placeholder="${esc(t('Kosongkan: dicari otomatis (folder yang berisi series)'))}" ${hidup?'':'disabled'}></label>
+   <div class="row" style="margin-top:6px"><button class="p" id="dMulai" ${hidup?'':'disabled'}>${t('Masukkan ke antrean')}</button><span id="dPesan" class="m kecil"></span></div></div>
   <div class="card"><h3>${t('Yang terjadi setelah ini')}</h3><ol class="m daftar"><li>${t('Mesin PC membaca subtitle, memisahkan suara dan BGM, mengenali pembicara dan teks panel.')}</li>
    <li>${t('Claude di PC itu menentukan peran, suara, dan menerjemahkan ke Korea secara otomatis.')}</li><li>${t('Dubbing Typecast, kotak penutup, subtitle Korea, QC, lalu draf CapCut.')}</li>
    <li>${t('Hasil muncul di halaman Hasil. Video 100 menit di PC tanpa GPU butuh sekitar 8–10 jam.')}</li></ol></div></div>`;
  ikatPc(hDubBuat);
+ const berhasil=()=>{$('dPesan').innerHTML=`<span class="ok">${esc(t('Masuk antrean.'))}</span> <button class="sm" id="dLihat">${esc(t('Lihat antrean'))}</button>`;$('dLihat').addEventListener('click',()=>buka('dub_antrean'))};
+ const gagal=e=>{$('dPesan').innerHTML=`<span class="err">${esc(e.message)}</span>`};
  $('dMulai').addEventListener('click',async()=>{$('dPesan').textContent=t('Mengirim…');$('dMulai').disabled=true;
-  try{await dubApi('/tambah',{path:$('dPath').value,project:$('dProj').value});$('dPesan').innerHTML=`<span class="ok">${esc(t('Masuk antrean.'))}</span> <button class="sm" id="dLihat">${esc(t('Lihat antrean'))}</button>`;
-   $('dLihat').addEventListener('click',()=>buka('dub_antrean'))}catch(e){$('dPesan').innerHTML=`<span class="err">${esc(e.message)}</span>`}$('dMulai').disabled=false})}
+  try{await dubApi('/tambah',{path:$('dPath').value,project:$('dProj').value});berhasil()}catch(e){gagal(e)}$('dMulai').disabled=false});
+ // upload: the file goes to that PC in 8 MB parts (Documents\Dubbing\masuk), then joins the queue by itself
+ const kirim=async file=>{if(!file)return;if(!/\.mp4$/i.test(file.name))return gagal(new Error(t('Hanya berkas .mp4.')));
+  $('dFileNama').textContent=file.name+' · '+(file.size/1048576).toFixed(0)+' MB';$('dProg').classList.remove('hide');$('dFile').disabled=true;$('dPesan').textContent=t('Mengunggah…');
+  try{const PART=8*1024*1024;let at=0,last=null;
+   while(at<file.size||at===0){const part=file.slice(at,Math.min(file.size,at+PART));
+    const r=await fetch('/api/dub/'+DUBPC+'/unggah?'+new URLSearchParams({nama:file.name,mulai:at,total:file.size}),{method:'POST',headers:{'X-OLTI':'1','Content-Type':'application/octet-stream'},body:part,credentials:'same-origin'});
+    let j={};try{j=await r.json()}catch(x){}if(!r.ok||j.ok===false)throw new Error(j.error||(r.status===404?t('Server website belum versi v4.0. Nyalakan ulang website (MULAI_WEBSITE.vbs) lalu muat ulang halaman ini.'):'HTTP '+r.status));
+    last=j;at+=part.size;$('dProgBar').style.width=Math.round(100*at/Math.max(file.size,1))+'%';if(!part.size)break}
+   $('dPesan').textContent=t('Memasukkan ke antrean…');await dubApi('/tambah',{path:last.path,project:$('dProj').value||last.proyek});berhasil()}
+  catch(e){gagal(e)}$('dFile').disabled=false};
+ $('dFile').addEventListener('change',()=>kirim($('dFile').files[0]));
+ ['dragover','dragenter'].forEach(ev=>$('dZone').addEventListener(ev,e=>{e.preventDefault();$('dZone').classList.add('aktif')}));
+ ['dragleave','drop'].forEach(ev=>$('dZone').addEventListener(ev,e=>{e.preventDefault();$('dZone').classList.remove('aktif')}));
+ $('dZone').addEventListener('drop',e=>{if(hidup)kirim(e.dataTransfer.files[0])})}
 async function hDubAntrean(){const pcs=await dubPcs();
  const draw=async()=>{let d;try{d=await dubApi('/status')}catch(e){if(HAL!=='dub_antrean')return;$('qIsi').innerHTML=`<div class="card kosong"><div class="bulat">${ic('monitor')}</div><b>${esc(t('PC ini belum tersambung'))}</b>${esc(e.message)}</div>`;return}
   if(HAL!=='dub_antrean')return;
@@ -203,6 +235,8 @@ async function hAplikasi(){const d=await api('/api/pc');const pcs=d.pc;if(!pcs.l
  TIMER=setInterval(async()=>{try{const x=await api('/api/pc');if(HAL!=='aplikasi')return;pcs.splice(0,pcs.length,...x.pc);$('pcList').innerHTML=bar();ikat()}catch(e){}},15000)}
 function situs(n){if(!n)return;document.title=n;document.querySelectorAll('.situs').forEach(x=>x.textContent=n);try{localStorage.setItem('oltiweb_situs',n)}catch(e){}}
 async function mulai(){const s=await api('/api/saya');situs(s.situs);if(!s.masuk)return tampilMasuk();SAYA=s.saya;
+ VERSI=s.versi||'';$('brandVer').textContent=VERSI?'studio · '+VERSI:'studio';$('sVersi').textContent=VERSI?t('Versi website')+' '+VERSI:'';
+ let dilihat='';try{dilihat=localStorage.getItem('oltiweb_log_dilihat')||''}catch(e){}if(VERSI&&dilihat!==VERSI)setTimeout(bukaLog,600);
  $('sNama').textContent=SAYA.nama;$('sInisial').textContent=inisial(SAYA.nama);
  $('sPeran').textContent=t(SAYA.peran==='admin'?'Admin':SAYA.peran==='boss'?'Boss':'Editor')+(SAYA.peran==='editor'?' · '+SAYA.label:'');
  tampil('app');let h='';try{h=sessionStorage.getItem('oltiweb_hal')||''}catch(e){}
