@@ -1,0 +1,7 @@
+# secrets and live data never go to Git
+data/
+config.json
+logs/
+__pycache__/
+*.pyc
+*.tmp
