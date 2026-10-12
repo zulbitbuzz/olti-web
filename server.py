@@ -15,7 +15,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from oltiweb import config, auth as auth_mod, olti as olti_mod, api as api_mod, relay as relay_mod
 
 ROOT = Path(__file__).resolve().parent
-VERSI = 'v4.0'   # website version shown at the bottom of the menu (v4.0 = new look + Dubbing category, 2026-10-12)
+VERSI = 'web v1.0'   # website version at the bottom of the menu (2026-10-12: the website is its own product → web v1.0; OLTI keeps v4.0)
+DUB_PAKET = ROOT / 'data' / 'dub_paket'   # published Dubbing skill packages (data/ is never in Git)
 WEB = ROOT / 'web'
 LOGS = ROOT / 'logs'
 COOKIE = 'olti_sesi'
@@ -42,6 +43,29 @@ class App:
         # Dubbing CN→KO (2026-10-12): each PC's Dubbing panel (skill bitbuzz-cn-dubbing, cd_panel.py) asks on its own channel
         # with the same editor key; kept apart from the OLTI app relay so the two never mix.
         self.dub = relay_mod.Relay(self.olti.key, list(api_mod.EDITOR_LABEL))
+
+def dub_terbaru():
+    """The newest published Dubbing skill (versi, sha256, ukuran, catatan, waktu, dari) or None."""
+    try: return json.loads((DUB_PAKET / 'terbaru.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError): return None
+
+def dub_simpan(data, catatan, dari, who):
+    """Store a skill package sent by a PC's panel: its VERSION file names the version. Keeps the last 3 packages."""
+    import hashlib, io, zipfile
+    try: z = zipfile.ZipFile(io.BytesIO(data))
+    except zipfile.BadZipFile: raise ValueError('Paket dari PC rusak.')
+    names = set(z.namelist())
+    if 'bitbuzz-cn-dubbing/VERSION' not in names or 'bitbuzz-cn-dubbing/scripts/cd_panel.py' not in names: raise ValueError('Paket tidak lengkap (VERSION / cd_panel.py).')
+    versi = z.read('bitbuzz-cn-dubbing/VERSION').decode('utf-8').strip()[:20]
+    if not re.fullmatch(r'dub-\d+\.\d+(\.\d+)?', versi): raise ValueError(f'Versi tidak sah: {versi}')
+    sha = hashlib.sha256(data).hexdigest(); old = dub_terbaru()
+    if old and old.get('versi') == versi and old.get('sha256') != sha: raise ValueError(f'{versi} sudah diterbitkan dengan isi lain. Naikkan versi di berkas VERSION dulu.')
+    DUB_PAKET.mkdir(parents=True, exist_ok=True)
+    (DUB_PAKET / f'{versi}.zip').write_bytes(data)
+    info = {'versi': versi, 'sha256': sha, 'ukuran': len(data), 'catatan': str(catatan or '')[:2000], 'waktu': time.strftime('%Y-%m-%d %H:%M'), 'dari': dari, 'oleh': who}
+    config.save_json(DUB_PAKET / 'terbaru.json', info)
+    for f in sorted(DUB_PAKET.glob('dub-*.zip'), key=lambda p: p.stat().st_mtime)[:-3]: f.unlink()
+    return info
 
 def pc_allowed(person, editor, method):
     """Admin: every PC. Boss: every PC, looking only (GET). Editor: only their own PC."""
@@ -165,7 +189,15 @@ def make_handler(app):
             editor = self.headers.get('X-OLTI-Editor') or ''
             if not app.dub.check_pc(editor, self.headers.get('X-OLTI-Key') or ''): return self.send_json(403, {'ok': False, 'error': 'PC tidak dikenal'})
             b = json.loads((self.raw_body(MAX_ANSWER) or b'{}').decode('utf-8'))
-            if path == '/dub-relay/ambil': return self.send_json(200, {'ok': True, 'permintaan': app.dub.take(editor, b.get('versi'), b.get('tunggu') or 25)})
+            if path == '/dub-relay/ambil':   # also tells the panel which skill version is published (it updates itself when idle)
+                t = dub_terbaru()
+                return self.send_json(200, {'ok': True, 'permintaan': app.dub.take(editor, b.get('versi'), b.get('tunggu') or 25),
+                                            'skill': {k: t[k] for k in ('versi', 'sha256', 'ukuran')} if t else None})
+            if path == '/dub-relay/paket':   # the published skill package itself
+                t = dub_terbaru(); f = DUB_PAKET / f"{t['versi']}.zip" if t else None
+                if not f or not f.is_file(): return self.send_json(404, {'ok': False, 'error': 'Belum ada paket yang diterbitkan'})
+                log(f'paket skill {t["versi"]} diunduh oleh {editor}')
+                return self.send_raw(200, 'application/zip', f.read_bytes(), kind='api')
             if path == '/dub-relay/jawab': return self.send_json(200, {'ok': app.dub.answer(editor, b.get('id'), b.get('status'), b.get('ctype'), b.get('body'), b.get('headers'))})
             return self.send_json(404, {'ok': False, 'error': 'Tidak ada'})
 
@@ -212,7 +244,8 @@ def make_handler(app):
                     return self.send_json(200, {'ok': True, 'pc': pcs})
                 if path == '/api/dub/pc':   # every PC with its Dubbing panel state (no per-editor limits for Dubbing)
                     st = app.dub.state()
-                    return self.send_json(200, {'ok': True, 'pc': [dict(st.get(e, {}), id=e, label=l) for e, l in api_mod.EDITOR_LABEL.items()]})
+                    return self.send_json(200, {'ok': True, 'terbaru': dub_terbaru(), 'admin': p['peran'] == 'admin',
+                                                'pc': [dict(st.get(e, {}), id=e, label=l) for e, l in api_mod.EDITOR_LABEL.items()]})
                 if path == '/api/pengguna':
                     if p['peran'] != 'admin': raise PermissionError('Hanya admin.')
                     return self.send_json(200, {'ok': True, 'pengguna': app.auth.overview()})
@@ -246,6 +279,16 @@ def make_handler(app):
                 if path == '/api/keluar':
                     app.auth.logout(self.cookie_token()); return self.send_json(200, {'ok': True}, cookie=self.cookie_value('', 0))
                 if not p: return self.send_json(401, {'ok': False, 'error': 'Silakan masuk dulu.'})
+                if path == '/api/dub-terbit':   # admin: publish the Dubbing skill of one PC (its panel sends its own skill folder)
+                    if p['peran'] != 'admin': raise PermissionError('Hanya admin.')
+                    pc = str(b.get('pc') or '')
+                    if pc not in api_mod.EDITOR_LABEL: raise ValueError('PC tidak dikenal.')
+                    try: a = app.dub.request(pc, 'GET', '/paket', '', b'', timeout=180)
+                    except relay_mod.Offline as e: return self.send_json(503, {'ok': False, 'error': DUB_OFFLINE if 'belum tersambung' in str(e) else str(e)})
+                    if a['status'] != 200: return self.send_json(502, {'ok': False, 'error': 'PC tidak bisa membuat paket.'})
+                    info = dub_simpan(a['body'], b.get('catatan'), pc, p['user'])
+                    log(f'skill dubbing {info["versi"]} diterbitkan dari {pc} oleh {p["user"]}')
+                    return self.send_json(200, {'ok': True, 'terbaru': info})
                 if path == '/api/undang':
                     if p['peran'] != 'admin': raise PermissionError('Hanya admin.')
                     token = app.auth.invite(str(b.get('user') or ''))
@@ -263,7 +306,7 @@ def make_handler(app):
 
 re_token = re.compile(r'/undangan/[^/]+')
 OFFLINE_PAGE = ('<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/static/pc_offline.css"></head><body><div class="pesan">'
-                '<b>PC ini belum tersambung</b><p>__PESAN__</p><p class="m">Yang perlu menyala di PC itu: aplikasi atau agent OLTI versi v3.20 atau '
+                '<b>PC ini belum tersambung</b><p>__PESAN__</p><p class="m">Yang perlu menyala di PC itu: aplikasi atau agent OLTI versi v4.0 atau '
                 'lebih baru. Halaman ini dicoba lagi otomatis setiap 15 detik.</p></div><script src="/static/pc_offline.js"></script></body></html>').encode('utf-8')
 
 def main():

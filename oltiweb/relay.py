@@ -1,6 +1,6 @@
 """The OLTI app of each PC, opened from the website (2026-10-12).
 
-Every PC's worker (OLTI v3.20+, web_relay.py) asks the website for work with a long request (/pc-relay/ambil, held up
+Every PC's worker (OLTI v4.0+, web_relay.py) asks the website for work with a long request (/pc-relay/ambil, held up
 to ~25 s). A person's request for that PC's app is put in its queue, handed out with the next ask, run by the PC on its
 own local app server, and the answer comes back (/pc-relay/jawab). Nothing ever connects INTO a PC, so this keeps
 working when the website moves to another PC, a VPS or a domain. PCs prove who they are with their editor key
@@ -59,7 +59,7 @@ class Relay:
 
     def request(self, editor, method, path, query='', body=b'', timeout=120, range_=None):
         """Run one app request on that PC; returns {'status', 'ctype', 'body'}. Raises Offline."""
-        if not self.online(editor): raise Offline('PC ini belum tersambung ke website (mati, OLTI tertutup, atau belum versi v3.20).')
+        if not self.online(editor): raise Offline('PC ini belum tersambung ke website (mati, OLTI tertutup, atau belum versi v4.0).')
         rid = uuid.uuid4().hex
         w = {'done': threading.Event(), 'answer': None, 'editor': editor}
         item = {'id': rid, 'method': method, 'path': path, 'query': query, 'body': base64.b64encode(body or b'').decode('ascii') if body else ''}

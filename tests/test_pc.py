@@ -55,7 +55,7 @@ class PcAppTests(unittest.TestCase):
         cls.pcapp = ThreadingHTTPServer(('127.0.0.1', 0), FakeApp)
         for s in (cls.web, cls.pcapp): threading.Thread(target=s.serve_forever, daemon=True).start()
         cls.stop = threading.Event()
-        cls.pc = web_relay.Relay(f'http://127.0.0.1:{cls.port}', 'EDITOR_1', cls.olti.key('EDITOR_1'), 'v3.20',
+        cls.pc = web_relay.Relay(f'http://127.0.0.1:{cls.port}', 'EDITOR_1', cls.olti.key('EDITOR_1'), 'v4.0',
                                  app=f'http://127.0.0.1:{cls.pcapp.server_address[1]}', token=TOKEN, start_app=lambda: None)
         threading.Thread(target=cls.pc.run, args=(cls.stop.is_set,), daemon=True).start()
         for _ in range(50):
@@ -101,7 +101,7 @@ class PcAppTests(unittest.TestCase):
         code, d, _ = self.req('/pc/EDITOR_3/api/status', cookie=admin); self.assertEqual(code, 503); self.assertIn('belum tersambung', d['error'])
         code, page, _ = self.req('/pc/EDITOR_3/', cookie=admin, raw=True); self.assertEqual(code, 503); self.assertIn(b'pc_offline.js', page)
         code, d, _ = self.req('/api/pc', cookie=ava); self.assertEqual([p['id'] for p in d['pc']], ['EDITOR_1'])
-        self.assertTrue(d['pc'][0]['tersambung']); self.assertEqual(d['pc'][0]['versi'], 'v3.20')
+        self.assertTrue(d['pc'][0]['tersambung']); self.assertEqual(d['pc'][0]['versi'], 'v4.0')
         code, d, _ = self.req('/api/pc', cookie=boss); self.assertEqual(len(d['pc']), 6); self.assertFalse(any(p['boleh_ubah'] for p in d['pc']))
         self.assertEqual(self.req('/pc/EDITOR_9/', cookie=admin)[0], 404)
 

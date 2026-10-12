@@ -2,7 +2,7 @@
 
 Website OLTI (Jalan A): aplikasi OLTI lengkap lewat browser. Pekerjaan berat (render, film, CapCut) tetap dikerjakan agent OLTI di PC editor.
 
-- **Aplikasi PC**: aplikasi OLTI asli dari tiap PC (Buat naskah, Buat video, Antrean, Hasil, Pengaturan, Dasbor …), dibuka di dalam website. PC editor yang menyambung keluar ke website (agent OLTI v3.20+), jadi tidak ada yang masuk ke PC editor dan ini tetap jalan bila website pindah ke VPS/domain.
+- **Aplikasi PC**: aplikasi OLTI asli dari tiap PC (Buat naskah, Buat video, Antrean, Hasil, Pengaturan, Dasbor …), dibuka di dalam website. PC editor yang menyambung keluar ke website (agent OLTI v4.0+), jadi tidak ada yang masuk ke PC editor dan ini tetap jalan bila website pindah ke VPS/domain.
 - **Ringkasan server**: Dasbor, Riwayat, Naskah, Kandidat langsung dari server LAN OLTI (juga saat PC editor mati).
 - Video hasil bisa diputar dan diunduh di browser. Tombol yang harus di depan PC (Buka folder, Buka CapCut, login akun, pasang update) hanya di PC itu.
 - Hak akses: admin semua PC; boss semua PC tapi hanya melihat; editor hanya PC-nya sendiri.

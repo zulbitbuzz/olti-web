@@ -118,6 +118,31 @@ class ServerTests(unittest.TestCase):
         code, d, _ = self.req('/api/dub/EDITOR_2/status', cookie=ava); t.join()
         self.assertEqual(code, 200); self.assertEqual(d['items'], [])
         self.assertEqual(self.req('/api/dub/EDITOR_2/../status', cookie=ava)[0], 404)        # only plain action names
+    def test_dubbing_skill_update(self):
+        import base64, io, zipfile
+        S.DUB_PAKET = Path(self.d) / 'dub_paket'                                            # never the real data/
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, 'w') as z:
+            z.writestr('bitbuzz-cn-dubbing/VERSION', 'dub-1.1\n'); z.writestr('bitbuzz-cn-dubbing/scripts/cd_panel.py', '# panel')
+        paket = buf.getvalue()
+        ava, admin = self.login('ava'), self.login('admin')
+        self.assertEqual(self.req('/api/dub-terbit', {'pc': 'EDITOR_3'}, cookie=ava)[0], 403)   # admins only
+        pc = {'X-OLTI-Editor': 'EDITOR_3', 'X-OLTI-Key': self.app.olti.key('EDITOR_3')}
+        self.assertIsNone(self.req('/dub-relay/ambil', {'tunggu': 0}, headers=pc)[1]['skill'])  # nothing published yet
+        def panel():   # that PC packs its own skill folder when asked
+            for _ in range(50):
+                got = self.req('/dub-relay/ambil', {'tunggu': 1, 'versi': 'dub-1.1'}, headers=pc)[1]['permintaan']
+                if got:
+                    self.assertEqual(got[0]['path'], '/paket')
+                    self.req('/dub-relay/jawab', {'id': got[0]['id'], 'status': 200, 'ctype': 'application/zip', 'body': base64.b64encode(paket).decode()}, headers=pc); return
+        t = threading.Thread(target=panel); t.start()
+        code, d, _ = self.req('/api/dub-terbit', {'pc': 'EDITOR_3', 'catatan': 'uji'}, cookie=admin); t.join()
+        self.assertEqual(code, 200, d); self.assertEqual(d['terbaru']['versi'], 'dub-1.1')
+        self.assertEqual(self.req('/dub-relay/ambil', {'tunggu': 0}, headers=pc)[1]['skill']['versi'], 'dub-1.1')
+        r = urllib.request.Request(f'http://127.0.0.1:{self.port}/dub-relay/paket', data=b'{}', headers=dict(pc, **{'X-OLTI': '1'}), method='POST')
+        with urllib.request.urlopen(r) as x: self.assertEqual(x.read(), paket)                 # the package itself, same bytes
+        self.assertEqual(self.req('/dub-relay/paket', {}, headers={'X-OLTI-Editor': 'EDITOR_3', 'X-OLTI-Key': 'salah'})[0], 403)
+        code, d, _ = self.req('/api/dub/pc', cookie=ava); self.assertEqual(d['terbaru']['versi'], 'dub-1.1'); self.assertFalse(d['admin'])
     def test_page_scripts_are_valid(self):
         node = shutil.which('node')
         if not node: self.skipTest('node tidak ada')
