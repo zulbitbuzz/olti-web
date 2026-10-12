@@ -19,7 +19,24 @@ const KAMUS={en:{
 'Sedang memuat…':'Loading…','Naskah':'Script','Video':'Video','Cari':'Search','dari server LAN kantor':'from the office LAN server',
 'Halaman ini hanya bisa dilihat.':'This page is view-only.','Kode':'Code','Editor':'Editor','Hanya admin.':'Admin only.',
 'OLTI · Rekap film':'OLTI · Film recaps','Website':'Website','Aplikasi PC':'PC apps','Aplikasi saya':'My app','Tidak ada PC yang boleh dibuka.':'No PC you may open.',
-'Hanya melihat: tombol yang mengubah sesuatu ditolak.':'View only: buttons that change something are refused.'
+'Hanya melihat: tombol yang mengubah sesuatu ditolak.':'View only: buttons that change something are refused.',
+'Studio produksi konten Bitbuzz':'Bitbuzz content production studio','Bahasa':'Language','Mode gelap':'Dark mode','Mode terang':'Light mode','Beranda':'Home',
+'OLTI':'OLTI','Rekap film':'Film recaps','Dubbing':'Dubbing','CN → KO':'CN → KO','Buat dubbing':'New dubbing','Antrean':'Queue','Hasil':'Results','Seri':'Series',
+'Kesiapan PC':'PC readiness','Segera':'Soon','Selamat pagi':'Good morning','Selamat siang':'Good afternoon','Selamat sore':'Good afternoon','Selamat malam':'Good evening',
+'Semoga pekerjaan hari ini lancar.':'Have a smooth working day.','OLTI home':'OLTI home','Mau mulai dari mana hari ini?':'Where do you want to start today?',
+'Rekap film Shorts: dari naskah sampai video jadi, dikerjakan agent OLTI di tiap PC.':'Film recap Shorts: from script to finished video, made by the OLTI agent on each PC.',
+'Buat naskah, video, antrean dan hasil di PC':'Scripts, videos, queue and results on a PC','Status semua PC editor saat ini':'Every editor PC right now',
+'Semua pekerjaan beserta hasilnya':'Every job and its result','Naskah per bahasa, judul dan deskripsi':'Scripts per language, titles and descriptions',
+'Video referensi yang bisa dipilih':'Reference videos to choose from','Selesai hari ini':'Done today','Sedang diproses':'Running','Gagal / perlu bantuan':'Failed / needs help','pekerjaan':'jobs',
+'Dubbing home':'Dubbing home','Video Mandarin mana yang mau dibuat versi Korea?':'Which Chinese video should get a Korean version?',
+'Sulih suara Korea + subtitle Korea untuk video anime AI Tiongkok. Setiap PC memproses sendiri; website ini panel kontrolnya.':'Korean dubbing + Korean subtitles for Chinese AI anime videos. Each PC does the work; this website is the control panel.',
+'Tempel folder video, pilih PC, mulai':'Paste a video folder, pick a PC, start','Status tiap video per tahap':'Each video, step by step','Video, SRT, CapCut, judul dan thumbnail':'Video, SRT, CapCut, titles and thumbnail',
+'Nama tokoh dan suara tiap seri':'Character names and voices per series','ffmpeg, Python, API key, CapCut':'ffmpeg, Python, API key, CapCut','Alur kerja':'How it works',
+'Tempel folder video':'Paste a video folder','Video mp4 Mandarin (suara + subtitle) masuk antrean PC':'Chinese mp4 (voice + subtitles) joins the PC queue','Mesin PC menyiapkan':'The PC prepares',
+'Baca subtitle, pisahkan suara dan BGM, kenali pembicara, teks panel':'Reads subtitles, splits voice and BGM, finds speakers and panel text','Claude menerjemahkan':'Claude translates',
+'Peran, suara, terjemahan Korea dan teks panel, otomatis':'Roles, voices, Korean translation and panel text, automatically','Render dan CapCut':'Render and CapCut',
+'Dubbing Typecast, kotak penutup, subtitle Korea, QC, draf CapCut':'Typecast dubbing, cover boxes, Korean subtitles, QC, CapCut draft','Hasil siap':'Results ready',
+'Video, SRT, judul dan prompt thumbnail (KO · 中文 · ID)':'Video, SRT, titles and thumbnail prompt (KO · 中文 · ID)','Halaman ini sedang dibuat dan segera hadir.':'This page is being built and is coming soon.'
 },ko:{
 'Masuk ke Bitbuzz OLTI':'Bitbuzz OLTI 로그인','Masuk ke':'로그인 ·','Nama pengguna':'사용자 이름','Password':'비밀번호','Masuk':'로그인',
 'Belum punya ID? Minta tautan undangan ke admin.':'ID가 없나요? 관리자에게 초대 링크를 요청하세요.','ID':'ID','Buat ID dan password':'ID와 비밀번호 만들기','ID (untuk masuk)':'ID (로그인용)','Simpan':'저장',
@@ -40,7 +57,24 @@ const KAMUS={en:{
 'Sedang memuat…':'불러오는 중…','Naskah':'대본','Video':'영상','Cari':'검색','dari server LAN kantor':'사무실 LAN 서버에서',
 'Halaman ini hanya bisa dilihat.':'이 페이지는 보기 전용입니다.','Kode':'코드','Editor':'편집자','Hanya admin.':'관리자 전용.',
 'OLTI · Rekap film':'OLTI · 영화 요약','Website':'웹사이트','Aplikasi PC':'PC 앱','Aplikasi saya':'내 앱','Tidak ada PC yang boleh dibuka.':'열 수 있는 PC가 없습니다.',
-'Hanya melihat: tombol yang mengubah sesuatu ditolak.':'보기 전용: 변경하는 버튼은 거부됩니다.'
+'Hanya melihat: tombol yang mengubah sesuatu ditolak.':'보기 전용: 변경하는 버튼은 거부됩니다.',
+'Studio produksi konten Bitbuzz':'비트버즈 콘텐츠 제작 스튜디오','Bahasa':'언어','Mode gelap':'다크 모드','Mode terang':'라이트 모드','Beranda':'홈',
+'OLTI':'OLTI','Rekap film':'영화 요약','Dubbing':'더빙','CN → KO':'중 → 한','Buat dubbing':'더빙 만들기','Antrean':'대기열','Hasil':'결과물','Seri':'시리즈',
+'Kesiapan PC':'PC 준비 상태','Segera':'준비중','Selamat pagi':'좋은 아침이에요','Selamat siang':'좋은 오후예요','Selamat sore':'좋은 오후예요','Selamat malam':'따뜻한 저녁이에요',
+'Semoga pekerjaan hari ini lancar.':'오늘도 순조로운 작업 되세요.','OLTI home':'OLTI 홈','Mau mulai dari mana hari ini?':'오늘은 어디서부터 시작할까요?',
+'Rekap film Shorts: dari naskah sampai video jadi, dikerjakan agent OLTI di tiap PC.':'영화 요약 쇼츠: 대본부터 완성 영상까지, 각 PC의 OLTI 에이전트가 만듭니다.',
+'Buat naskah, video, antrean dan hasil di PC':'PC에서 대본·영상·대기열·결과','Status semua PC editor saat ini':'모든 편집자 PC 현재 상태',
+'Semua pekerjaan beserta hasilnya':'모든 작업과 결과','Naskah per bahasa, judul dan deskripsi':'언어별 대본, 제목, 설명',
+'Video referensi yang bisa dipilih':'고를 수 있는 참고 영상','Selesai hari ini':'오늘 완료','Sedang diproses':'진행 중','Gagal / perlu bantuan':'실패 / 도움 필요','pekerjaan':'건',
+'Dubbing home':'더빙 홈','Video Mandarin mana yang mau dibuat versi Korea?':'어떤 중국 영상을 한국어판으로 만들까요?',
+'Sulih suara Korea + subtitle Korea untuk video anime AI Tiongkok. Setiap PC memproses sendiri; website ini panel kontrolnya.':'중국 AI 애니 영상의 한국어 더빙 + 한국어 자막. 작업은 각 PC가 하고, 이 웹사이트는 조종판입니다.',
+'Tempel folder video, pilih PC, mulai':'영상 폴더 붙여넣기 → PC 선택 → 시작','Status tiap video per tahap':'영상별 단계 진행 상황','Video, SRT, CapCut, judul dan thumbnail':'영상, SRT, 캡컷, 제목, 썸네일',
+'Nama tokoh dan suara tiap seri':'시리즈별 인물 이름과 목소리','ffmpeg, Python, API key, CapCut':'ffmpeg, 파이썬, API 키, 캡컷','Alur kerja':'작업 흐름',
+'Tempel folder video':'영상 폴더 붙여넣기','Video mp4 Mandarin (suara + subtitle) masuk antrean PC':'중국어 mp4(음성+자막)가 PC 대기열에 들어감','Mesin PC menyiapkan':'PC가 준비',
+'Baca subtitle, pisahkan suara dan BGM, kenali pembicara, teks panel':'자막 읽기, 목소리·BGM 분리, 화자·창 글자 찾기','Claude menerjemahkan':'Claude 번역',
+'Peran, suara, terjemahan Korea dan teks panel, otomatis':'배역·목소리·한국어 번역·창 글자를 자동으로','Render dan CapCut':'렌더와 캡컷',
+'Dubbing Typecast, kotak penutup, subtitle Korea, QC, draf CapCut':'타입캐스트 더빙, 가리개, 한국어 자막, 검수, 캡컷 초안','Hasil siap':'결과물 준비',
+'Video, SRT, judul dan prompt thumbnail (KO · 中文 · ID)':'영상, SRT, 제목, 썸네일 프롬프트 (KO · 中文 · ID)','Halaman ini sedang dibuat dan segera hadir.':'이 페이지는 만드는 중이며 곧 열립니다.'
 }};
 let LANG='id';try{LANG=localStorage.getItem('oltiweb_bahasa')||'id'}catch(e){}
 function t(s){return LANG!=='id'&&KAMUS[LANG]&&KAMUS[LANG][s]||s}

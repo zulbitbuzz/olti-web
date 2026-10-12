@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id" translate="no" class="notranslate">
+<html lang="id" translate="no" class="notranslate" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,7 +10,9 @@
 <body>
 <div id="masuk" class="hide">
  <form class="kotak" id="fMasuk" autocomplete="on">
-  <div class="logo">B</div><h1><span data-t>Masuk ke</span> <span class="situs">bitbuzzproduction-local</span></h1>
+  <div class="logo besar">B</div>
+  <h1><span data-t>Masuk ke</span> <span class="situs">bitbuzzproduction-local</span></h1>
+  <div class="m kecil" data-t>Studio produksi konten Bitbuzz</div>
   <label><span data-t>ID</span><input id="mUser" autocomplete="username" required></label>
   <label><span data-t>Password</span><input id="mPass" type="password" autocomplete="current-password" required></label>
   <button class="p" type="submit" data-t>Masuk</button><div id="mPesan" class="err"></div>
@@ -19,8 +21,8 @@
 </div>
 <div id="undangan" class="hide">
  <form class="kotak" id="fUndang">
-  <div class="logo">B</div><h1><span data-t>Buat ID dan password</span> <span id="uNama"></span></h1>
-  <div class="m" id="uAturan"></div>
+  <div class="logo besar">B</div><h1><span data-t>Buat ID dan password</span> <span id="uNama"></span></h1>
+  <div class="m kecil" id="uAturan"></div>
   <label><span data-t>ID (untuk masuk)</span><input id="uId" autocomplete="username" minlength="3" maxlength="30" required></label>
   <label><span data-t>Password baru</span><input id="uPass" type="password" autocomplete="new-password" minlength="5" required></label>
   <label><span data-t>Ulangi password</span><input id="uPass2" type="password" autocomplete="new-password" minlength="5" required></label>
@@ -29,13 +31,31 @@
 </div>
 <div id="app" class="hide">
  <aside>
-  <div class="brand"><div class="logo">B</div><div class="nm"><b class="situs">bitbuzzproduction-local</b><div class="m kecil">OLTI</div></div><button class="sm" id="ciut" title="Ciutkan / lebarkan menu">«</button></div>
+  <div class="brand"><div class="logo">B</div><div class="nm"><b class="situs">bitbuzzproduction-local</b><span class="sub">studio</span></div></div>
+  <div class="kats" id="kats"></div>
   <nav id="nav"></nav>
-  <div class="saya"><div class="nm"><div id="sNama"></div><div class="m kecil" id="sPeran"></div>
-   <div class="row kecil" style="margin-top:8px"><button class="sm" data-lang="id">ID</button><button class="sm" data-lang="en">EN</button><button class="sm" data-lang="ko">KR</button><button class="sm" id="tema">☀</button></div>
-   </div><button class="sm" id="keluar" style="margin-top:8px;width:100%" title="Keluar"><span class="nm" data-t>Keluar</span><span class="ik">⏻</span></button></div>
+  <div class="saya">
+   <div class="sayaMenu hide" id="sayaMenu">
+    <div class="m kecil" data-t>Bahasa</div>
+    <div class="seg"><button class="sm" data-lang="id">ID</button><button class="sm" data-lang="en">EN</button><button class="sm" data-lang="ko">KR</button></div>
+    <button class="baris" id="tema"></button>
+    <button class="baris" id="keluar"><span class="ik" id="ikKeluar"></span><span data-t>Keluar</span></button>
+   </div>
+   <button class="profil" id="profil" title="Akun">
+    <span class="avatar" id="sInisial">?</span>
+    <span class="nm"><span class="nama" id="sNama"></span><span class="pill" id="sPeran"></span></span>
+    <span class="ik titik" id="ikTitik"></span>
+   </button>
+  </div>
  </aside>
- <main id="isi"></main>
+ <section class="kanan">
+  <header class="top">
+   <button class="ikon" id="ciut" title="Ciutkan / lebarkan menu"></button>
+   <div class="judul" id="judul"></div>
+   <div class="aksi"><button class="ikon" id="muat" title="Muat ulang"></button></div>
+  </header>
+  <main id="isi"></main>
+ </section>
 </div>
 <script src="/static/i18n.js"></script>
 <script src="/static/app.js"></script>

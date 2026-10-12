@@ -26,26 +26,85 @@ $('fUndang').addEventListener('submit',async e=>{e.preventDefault();$('uPesan').
  try{const tok=location.pathname.split('/undangan/')[1]||'';await api('/api/undangan',{t:tok,id:$('uId').value.trim(),password:$('uPass').value});history.replaceState(null,'','/');
   tampil('masuk');$('mPesan').className='ok';$('mPesan').textContent=t('ID dan password tersimpan. Silakan masuk.');$('mUser').value=$('uId').value.trim()}catch(err){$('uPesan').textContent=err.message}});
 $('keluar').addEventListener('click',async()=>{try{await api('/api/keluar',{})}catch(e){}tampilMasuk()});
-document.querySelectorAll('[data-lang]').forEach(b=>b.addEventListener('click',()=>{LANG=b.dataset.lang;try{localStorage.setItem('oltiweb_bahasa',LANG)}catch(e){}terjemahHalaman();if(SAYA)buka(HAL)}));
-function tema(x){document.documentElement.dataset.theme=x;$('tema').textContent=x==='light'?'🌙':'☀';try{localStorage.setItem('oltiweb_tema',x)}catch(e){}}
+function tandaiBahasa(){document.querySelectorAll('[data-lang]').forEach(b=>b.classList.toggle('on',b.dataset.lang===LANG))}
+document.querySelectorAll('[data-lang]').forEach(b=>b.addEventListener('click',()=>{LANG=b.dataset.lang;try{localStorage.setItem('oltiweb_bahasa',LANG)}catch(e){}terjemahHalaman();tandaiBahasa();tema(document.documentElement.dataset.theme);if(SAYA)buka(HAL)}));
+// ----- line icons (inline SVG — allowed by the CSP, no files from the internet) -----
+const IKON={home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+ monitor:'<rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',chart:'<path d="M4 20V11M10 20V5M16 20v-6M2 20h20"/>',
+ clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',file:'<path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+ target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+ users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20c0-2.8-1.6-4.8-4-5.6"/>',
+ film:'<rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M7.5 3v18M16.5 3v18M3 8h4.5M3 16h4.5M16.5 8H21M16.5 16H21"/>',
+ lang:'<path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/>',upload:'<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
+ list:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',play:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m10 9 5 3-5 3z"/>',
+ layers:'<path d="M12 3 2.5 8 12 13l9.5-5zM2.5 16 12 21l9.5-5M2.5 12 12 17l9.5-5"/>',check:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+ sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+ moon:'<path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/>',logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+ menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',more:'<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>',
+ refresh:'<path d="M20.5 12a8.5 8.5 0 1 1-2.5-6l2.5 2.5M20.5 3.5v5h-5"/>',spark:'<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 3v4M21 5h-4"/>',
+ trend:'<path d="m3 17 6-6 4 4 8-8M15 7h6v6"/>'};
+const ic=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IKON[n]||''}</svg>`;
+// Theme: light by default (the new look). 'oltiweb_tema' stays because pc_shim.js / putar.js pass it on to the PC pages.
+function tema(x){document.documentElement.dataset.theme=x;$('tema').innerHTML=`<span class="ik">${ic(x==='light'?'moon':'sun')}</span><span>${esc(t(x==='light'?'Mode gelap':'Mode terang'))}</span>`;
+ try{localStorage.setItem('oltiweb_tema2',x);localStorage.setItem('oltiweb_tema',x)}catch(e){}}
 $('tema').addEventListener('click',()=>{tema(document.documentElement.dataset.theme==='light'?'dark':'light');if(HAL==='aplikasi')buka(HAL)});
-try{tema(localStorage.getItem('oltiweb_tema')||'dark')}catch(e){tema('dark')}
+try{tema(localStorage.getItem('oltiweb_tema2')||'light')}catch(e){tema('light')}
+$('ciut').innerHTML=ic('menu');$('muat').innerHTML=ic('refresh');$('ikKeluar').innerHTML=ic('logout');$('ikTitik').innerHTML=ic('more');tandaiBahasa();
+$('profil').addEventListener('click',e=>{e.stopPropagation();$('sayaMenu').classList.toggle('hide')});
+document.addEventListener('click',e=>{if(!$('sayaMenu').contains(e.target))$('sayaMenu').classList.add('hide')});
+$('muat').addEventListener('click',()=>{if(SAYA)buka(HAL)});
 // ----- pages -----
 let HAL='',TIMER=null;
-// Categories: each is a group of pages; a new category (e.g. another kind of content) is one more entry here plus its pages.
+// Categories (switcher at the top of the menu): id, name, small sub-label, icon, pages [key, label, icon, tag].
+// A new category (another kind of content) = one more entry here plus its pages; login, people and roles stay shared.
 const KATEGORI=()=>[
- {nama:'OLTI · Rekap film',hal:[['aplikasi',SAYA.peran==='editor'?'Aplikasi saya':'Aplikasi PC','🖥'],...(SAYA.peran!=='editor'?[['dasbor','Dasbor','📊']]:[]),
-  ['riwayat','Riwayat','🕘'],['naskah','Naskah','📝'],['kandidat','Kandidat','🎯']]},
- ...(SAYA.peran==='admin'?[{nama:'Website',hal:[['pengguna','Pengguna','👥']]}]:[])];
+ {id:'olti',nama:'OLTI',sub:'Rekap film',ikon:'film',hal:[['olti_beranda','Beranda','home'],['aplikasi',SAYA.peran==='editor'?'Aplikasi saya':'Aplikasi PC','monitor'],
+  ...(SAYA.peran!=='editor'?[['dasbor','Dasbor','chart']]:[]),['riwayat','Riwayat','clock'],['naskah','Naskah','file'],['kandidat','Kandidat','target']]},
+ {id:'dub',nama:'Dubbing',sub:'CN → KO',ikon:'lang',hal:[['dub_beranda','Beranda','home'],['dub_buat','Buat dubbing','upload','Segera'],['dub_antrean','Antrean','list','Segera'],
+  ['dub_hasil','Hasil','play','Segera'],['dub_seri','Seri','layers','Segera'],['dub_pc','Kesiapan PC','check','Segera']]},
+ ...(SAYA.peran==='admin'?[{id:'web',nama:'Website',sub:'Admin',ikon:'users',hal:[['pengguna','Pengguna','users']]}]:[])];
 const HALAMAN=()=>KATEGORI().flatMap(k=>k.hal);
-function nav(){$('nav').innerHTML=KATEGORI().map(k=>`<div class="kat">${esc(t(k.nama))}</div>`+k.hal.map(([h,n,i])=>`<button data-hal="${h}" class="${h===HAL?'on':''}" title="${esc(t(n))}"><span class="ik">${i}</span><span class="nm">${esc(t(n))}</span></button>`).join('')).join('');
- $('nav').querySelectorAll('[data-hal]').forEach(b=>b.addEventListener('click',()=>buka(b.dataset.hal)))}
+const katDari=h=>KATEGORI().find(k=>k.hal.some(([x])=>x===h))||KATEGORI()[0];
+function nav(){const kat=katDari(HAL);
+ $('kats').innerHTML=KATEGORI().map(k=>`<button data-kat="${k.id}" class="${k.id===kat.id?'on':''}" title="${esc(t(k.nama))} · ${esc(t(k.sub))}">${ic(k.ikon)}<span class="nm">${esc(t(k.nama))}<small>${esc(t(k.sub))}</small></span></button>`).join('');
+ $('kats').querySelectorAll('[data-kat]').forEach(b=>b.addEventListener('click',()=>buka(KATEGORI().find(k=>k.id===b.dataset.kat).hal[0][0])));
+ $('nav').innerHTML=kat.hal.map(([h,n,i,tag])=>`<button data-hal="${h}" class="${h===HAL?'on':''}" title="${esc(t(n))}"><span class="ik">${ic(i)}</span><span class="nm">${esc(t(n))}</span>${tag?`<span class="tag">${esc(t(tag))}</span>`:''}</button>`).join('');
+ $('nav').querySelectorAll('[data-hal]').forEach(b=>b.addEventListener('click',()=>buka(b.dataset.hal)));
+ const p=HALAMAN().find(([x])=>x===HAL);$('judul').textContent=p?(t(kat.nama)+'  ·  '+t(p[1])):''}
 function ciut(x){$('app').classList.toggle('ciut',x)}
 $('ciut').addEventListener('click',()=>ciut(!$('app').classList.contains('ciut')));
 async function buka(h){HAL=h;nav();clearInterval(TIMER);try{sessionStorage.setItem('oltiweb_hal',h)}catch(e){}
- $('isi').classList.toggle('penuh',h==='aplikasi');ciut(h==='aplikasi');
+ $('isi').classList.toggle('penuh',h==='aplikasi');ciut(h==='aplikasi');$('sayaMenu').classList.add('hide');
  $('isi').innerHTML=`<div class="m">${t('Sedang memuat…')}</div>`;
- try{await ({aplikasi:hAplikasi,dasbor:hDasbor,riwayat:hRiwayat,naskah:hNaskah,kandidat:hKandidat,pengguna:hPengguna}[h])()}catch(e){$('isi').innerHTML=`<div class="card err">${esc(e.message)}</div>`}}
+ const H={olti_beranda:hOltiBeranda,aplikasi:hAplikasi,dasbor:hDasbor,riwayat:hRiwayat,naskah:hNaskah,kandidat:hKandidat,pengguna:hPengguna,dub_beranda:hDubBeranda};
+ try{await (H[h]||hSegera)()}catch(e){$('isi').innerHTML=`<div class="card err">${esc(e.message)}</div>`}}
+// ----- category home pages: greeting + quick action cards -----
+function sapaan(){const j=+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'numeric',hour12:false}).format(new Date());
+ return t(j<11?'Selamat pagi':j<15?'Selamat siang':j<18?'Selamat sore':'Selamat malam')}
+const inisial=n=>String(n||'?').trim().charAt(0).toUpperCase()||'?';
+function heroHtml(chip,judul,teks){return `<div class="hero"><div><span class="chip">${ic('trend')}${esc(t(chip))}</span><h1>${esc(t(judul))}</h1><p>${esc(t(teks))}</p></div>
+ <div class="sapa"><span class="avatar">${esc(inisial(SAYA.nama))}</span><div><b>${esc(sapaan())}, ${esc(SAYA.nama)}</b><span class="m kecil">${esc(t('Semoga pekerjaan hari ini lancar.'))}</span></div></div></div>`}
+function aksiHtml(list){return `<div class="aksiCepat">${list.map(([h,n,i,ket,segera])=>`<button data-ke="${h}" ${segera?'disabled':''}><span class="bulat">${ic(i)}</span>
+ <span><b>${esc(t(n))}</b>${segera?` <span class="tag">${esc(t('Segera'))}</span>`:''}<br><span class="m">${esc(t(ket))}</span></span></button>`).join('')}</div>`}
+function ikatAksi(){$('isi').querySelectorAll('[data-ke]').forEach(b=>b.addEventListener('click',()=>buka(b.dataset.ke)))}
+const statKartu=(judul,angka,kelas,ket)=>`<div class="card stat"><span class="m kecil">${esc(t(judul))}</span><span class="angka">${angka}<small>${esc(t('pekerjaan'))}</small></span>${kelas?`<span class="b ${kelas}">${esc(t(ket||''))}</span>`:''}</div>`;
+async function hOltiBeranda(){const d=await api('/api/riwayat');const today=hariKey(new Date().toISOString());const rows=d.rows.filter(r=>hariKey(r.mulai)===today);
+ const n=k=>rows.filter(r=>jenisStatus(r.status)===k).length;const ed=SAYA.peran==='editor';
+ $('isi').innerHTML=heroHtml('OLTI home','Mau mulai dari mana hari ini?','Rekap film Shorts: dari naskah sampai video jadi, dikerjakan agent OLTI di tiap PC.')+
+  aksiHtml([['aplikasi',ed?'Aplikasi saya':'Aplikasi PC','monitor','Buat naskah, video, antrean dan hasil di PC'],...(ed?[]:[['dasbor','Dasbor','chart','Status semua PC editor saat ini']]),
+   ['riwayat','Riwayat','clock','Semua pekerjaan beserta hasilnya'],['naskah','Naskah','file','Naskah per bahasa, judul dan deskripsi'],['kandidat','Kandidat','target','Video referensi yang bisa dipilih']])+
+  `<div class="grid">${statKartu('Selesai hari ini',n('selesai'),'ok','Selesai')}${statKartu('Sedang diproses',n('proses'),'ac','Diproses')}${statKartu('Gagal / perlu bantuan',n('gagal'),'er','Gagal')}</div>`;
+ ikatAksi()}
+async function hDubBeranda(){
+ $('isi').innerHTML=heroHtml('Dubbing home','Video Mandarin mana yang mau dibuat versi Korea?','Sulih suara Korea + subtitle Korea untuk video anime AI Tiongkok. Setiap PC memproses sendiri; website ini panel kontrolnya.')+
+  aksiHtml([['dub_buat','Buat dubbing','upload','Tempel folder video, pilih PC, mulai',1],['dub_antrean','Antrean','list','Status tiap video per tahap',1],['dub_hasil','Hasil','play','Video, SRT, CapCut, judul dan thumbnail',1],
+   ['dub_seri','Seri','layers','Nama tokoh dan suara tiap seri',1],['dub_pc','Kesiapan PC','check','ffmpeg, Python, API key, CapCut',1]])+
+  `<div class="card"><h3>${esc(t('Alur kerja'))}</h3><div class="langkah">${[['1','Tempel folder video','Video mp4 Mandarin (suara + subtitle) masuk antrean PC'],['2','Mesin PC menyiapkan','Baca subtitle, pisahkan suara dan BGM, kenali pembicara, teks panel'],
+   ['3','Claude menerjemahkan','Peran, suara, terjemahan Korea dan teks panel, otomatis'],['4','Render dan CapCut','Dubbing Typecast, kotak penutup, subtitle Korea, QC, draf CapCut'],['5','Hasil siap','Video, SRT, judul dan prompt thumbnail (KO · 中文 · ID)']]
+   .map(([n,j,k])=>`<div class="stat"><span class="b ac">${n}</span><b>${esc(t(j))}</b><span class="m kecil">${esc(t(k))}</span></div>`).join('')}</div></div>`;
+ ikatAksi()}
+async function hSegera(){const p=HALAMAN().find(([x])=>x===HAL)||['','','spark'];
+ $('isi').innerHTML=`<div class="card kosong"><div class="bulat">${ic(p[2]||'spark')}</div><b>${esc(t(p[1]))}</b>${esc(t('Halaman ini sedang dibuat dan segera hadir.'))}</div>`}
 window.addEventListener('message',e=>{if(e.origin!==location.origin||!e.data)return;
  if(e.data.olti==='keluar')tampilMasuk();
  if(e.data.olti==='halaman')try{sessionStorage.setItem('oltiweb_pc_hal_'+e.data.pc,e.data.hash||'')}catch(x){}});
@@ -64,7 +123,8 @@ async function hAplikasi(){const d=await api('/api/pc');const pcs=d.pc;if(!pcs.l
  TIMER=setInterval(async()=>{try{const x=await api('/api/pc');if(HAL!=='aplikasi')return;pcs.splice(0,pcs.length,...x.pc);$('pcList').innerHTML=bar();ikat()}catch(e){}},15000)}
 function situs(n){if(!n)return;document.title=n;document.querySelectorAll('.situs').forEach(x=>x.textContent=n);try{localStorage.setItem('oltiweb_situs',n)}catch(e){}}
 async function mulai(){const s=await api('/api/saya');situs(s.situs);if(!s.masuk)return tampilMasuk();SAYA=s.saya;
- $('sNama').textContent=SAYA.nama;$('sPeran').textContent=t(SAYA.peran==='admin'?'Admin':SAYA.peran==='boss'?'Boss':'Editor')+(SAYA.peran==='editor'?' · '+SAYA.label:'');
+ $('sNama').textContent=SAYA.nama;$('sInisial').textContent=inisial(SAYA.nama);
+ $('sPeran').textContent=t(SAYA.peran==='admin'?'Admin':SAYA.peran==='boss'?'Boss':'Editor')+(SAYA.peran==='editor'?' · '+SAYA.label:'');
  tampil('app');let h='';try{h=sessionStorage.getItem('oltiweb_hal')||''}catch(e){}
  buka(HALAMAN().some(([k])=>k===h)?h:HALAMAN()[0][0])}
 // Dasbor (admin, boss): every PC + the latest jobs, refreshed every 5 s while open
