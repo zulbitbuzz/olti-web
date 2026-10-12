@@ -17,7 +17,9 @@ const KAMUS={en:{
 'Buka':'Open','Baru (7 hari)':'New (7 days)','Semua':'All','Siap':'Ready','Belum mengatur password':'No password yet','Buat tautan undangan':'Make an invitation link',
 'Tautan undangan (berlaku':'Invitation link (valid for','hari, sekali pakai). Kirim ke orangnya:':'days, one use). Send it to the person:','Salin':'Copy','Tersalin':'Copied',
 'Sedang memuat…':'Loading…','Naskah':'Script','Video':'Video','Cari':'Search','dari server LAN kantor':'from the office LAN server',
-'Halaman ini hanya bisa dilihat.':'This page is view-only.','Kode':'Code','Editor':'Editor','Hanya admin.':'Admin only.'
+'Halaman ini hanya bisa dilihat.':'This page is view-only.','Kode':'Code','Editor':'Editor','Hanya admin.':'Admin only.',
+'OLTI · Rekap film':'OLTI · Film recaps','Website':'Website','Aplikasi PC':'PC apps','Aplikasi saya':'My app','Tidak ada PC yang boleh dibuka.':'No PC you may open.',
+'Hanya melihat: tombol yang mengubah sesuatu ditolak.':'View only: buttons that change something are refused.'
 },ko:{
 'Masuk ke Bitbuzz OLTI':'Bitbuzz OLTI 로그인','Nama pengguna':'사용자 이름','Password':'비밀번호','Masuk':'로그인',
 'Belum punya ID? Minta tautan undangan ke admin.':'ID가 없나요? 관리자에게 초대 링크를 요청하세요.','ID':'ID','Buat ID dan password':'ID와 비밀번호 만들기','ID (untuk masuk)':'ID (로그인용)','Simpan':'저장',
@@ -36,7 +38,9 @@ const KAMUS={en:{
 'Buka':'열기','Baru (7 hari)':'신규 (7일)','Semua':'전체','Siap':'준비됨','Belum mengatur password':'비밀번호 없음','Buat tautan undangan':'초대 링크 만들기',
 'Tautan undangan (berlaku':'초대 링크 (유효','hari, sekali pakai). Kirim ke orangnya:':'일, 1회용). 본인에게 보내세요:','Salin':'복사','Tersalin':'복사됨',
 'Sedang memuat…':'불러오는 중…','Naskah':'대본','Video':'영상','Cari':'검색','dari server LAN kantor':'사무실 LAN 서버에서',
-'Halaman ini hanya bisa dilihat.':'이 페이지는 보기 전용입니다.','Kode':'코드','Editor':'편집자','Hanya admin.':'관리자 전용.'
+'Halaman ini hanya bisa dilihat.':'이 페이지는 보기 전용입니다.','Kode':'코드','Editor':'편집자','Hanya admin.':'관리자 전용.',
+'OLTI · Rekap film':'OLTI · 영화 요약','Website':'웹사이트','Aplikasi PC':'PC 앱','Aplikasi saya':'내 앱','Tidak ada PC yang boleh dibuka.':'열 수 있는 PC가 없습니다.',
+'Hanya melihat: tombol yang mengubah sesuatu ditolak.':'보기 전용: 변경하는 버튼은 거부됩니다.'
 }};
 let LANG='id';try{LANG=localStorage.getItem('oltiweb_bahasa')||'id'}catch(e){}
 function t(s){return LANG!=='id'&&KAMUS[LANG]&&KAMUS[LANG][s]||s}

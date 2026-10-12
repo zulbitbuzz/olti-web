@@ -9,16 +9,20 @@ headers, request bodies limited to 1 MB, tokens never written to the log.
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
-import json, mimetypes, sys, time, traceback
+import json, mimetypes, re, sys, time, traceback
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from oltiweb import config, auth as auth_mod, olti as olti_mod, api as api_mod
+from oltiweb import config, auth as auth_mod, olti as olti_mod, api as api_mod, relay as relay_mod
 
 ROOT = Path(__file__).resolve().parent
 WEB = ROOT / 'web'
 LOGS = ROOT / 'logs'
 COOKIE = 'olti_sesi'
 MAX_BODY = 1024 * 1024
+MAX_ANSWER = 25 * 1024 * 1024   # a PC's answer (pages, still images)
+PC_RE = re.compile(r'^/pc/(MANAGER|EDITOR_[1-5])(/.*)?$')
+# actions that only make sense in front of that PC (the PC refuses them too: web_relay.refused)
+LOCAL_ONLY = {'/api/open', '/api/putar', '/api/capcut', '/api/typecast', '/api/hubungkan', '/api/shortcut', '/api/pertama', '/api/unggah', '/api/agent'}
 
 def log(line):
     LOGS.mkdir(exist_ok=True)
@@ -30,6 +34,29 @@ class App:
         self.auth = auth or auth_mod.Auth()
         self.olti = olti or olti_mod.Olti(cfg['olti_server'], cfg['olti_folder_admin'])
         self.api = api_mod.Api(self.olti)
+        self.relay = relay_mod.Relay(self.olti.key, list(api_mod.EDITOR_LABEL))
+
+def pc_allowed(person, editor, method):
+    """Admin: every PC. Boss: every PC, looking only (GET). Editor: only their own PC."""
+    if person['peran'] == 'admin': return True
+    if person['peran'] == 'boss': return method == 'GET'
+    return person['editor'] == editor
+
+def pc_refused(method, path, body):
+    if method == 'POST' and path in LOCAL_ONLY: return 'Ini hanya bisa dilakukan langsung di PC editor itu.'
+    try: op = json.loads(body.decode('utf-8') or '{}').get('op') if method == 'POST' and body else None
+    except (ValueError, AttributeError): op = None
+    if path == '/api/update' and op in ('pasang', 'kembali'): return 'Update dipasang di PC itu sendiri (atau otomatis).'
+    if path == '/api/akun' and op in ('login', 'keluar'): return 'Login/keluar akun Claude hanya di PC itu sendiri.'
+    if not (path.startswith('/api/') or path == '/'): return 'Alamat tidak dikenal.'
+    return None
+
+def pc_page(html, editor):
+    """That PC's own app page, adjusted to run inside the website: its calls go to /pc/<editor>/api/... (pc_shim.js)."""
+    s = html.decode('utf-8', 'replace')
+    s = s.replace('<head>', f'<head><script src="/static/pc_shim.js" data-pc="{editor}"></script>', 1)
+    s = s.replace('"/api/gambar', f'"/pc/{editor}/api/gambar')
+    return s.encode('utf-8')
 
 def make_handler(app):
     class Handler(BaseHTTPRequestHandler):
@@ -38,11 +65,14 @@ def make_handler(app):
 
         # ----- helpers -----
         def headers_common(self, kind):
-            self.send_header('X-Content-Type-Options', 'nosniff'); self.send_header('X-Frame-Options', 'DENY')
+            self.send_header('X-Content-Type-Options', 'nosniff'); self.send_header('X-Frame-Options', 'SAMEORIGIN' if kind == 'pc' else 'DENY')
             self.send_header('Referrer-Policy', 'same-origin')
-            self.send_header('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+            if kind == 'pc':   # a PC's own app page (inline scripts of the app), shown only inside this website
+                self.send_header('Content-Security-Policy', "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'")
+            else:
+                self.send_header('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
             if app.cfg.get('https_saja'): self.send_header('Strict-Transport-Security', 'max-age=31536000')
-            if kind == 'api': self.send_header('Cache-Control', 'no-store')
+            if kind in ('api', 'pc'): self.send_header('Cache-Control', 'no-store')
 
         def send_json(self, code, value, cookie=None):
             data = json.dumps(value, ensure_ascii=False).encode('utf-8')
@@ -70,6 +100,46 @@ def make_handler(app):
         def address(self): return self.client_address[0]
         def safe_path(self): return re_token.sub('/undangan/…', urlparse(self.path).path)
 
+        def send_raw(self, code, ctype, data, kind='pc', extra=None):
+            self.send_response(code); self.send_header('Content-Type', ctype); self.send_header('Content-Length', str(len(data)))
+            for k, v in (extra or {}).items(): self.send_header(k, v)
+            self.headers_common(kind); self.end_headers(); self.wfile.write(data)
+
+        def raw_body(self, limit=MAX_BODY):
+            n = int(self.headers.get('Content-Length') or 0)
+            if n > limit: raise ValueError('Data terlalu besar.')
+            return self.rfile.read(n) if n else b''
+
+        def pc(self, method):
+            """/pc/<editor>/ (that PC's app page) and /pc/<editor>/api/... (its app calls), through the relay."""
+            u = urlparse(self.path); m = PC_RE.match(u.path); editor, rest = m.group(1), m.group(2) or '/'
+            p = self.person()
+            if not p: return self.send_json(401, {'ok': False, 'error': 'Silakan masuk dulu.'})
+            if not pc_allowed(p, editor, method):
+                return self.send_json(403, {'ok': False, 'error': 'Boss hanya bisa melihat.' if p['peran'] == 'boss' else 'Tidak boleh membuka PC ini.'})
+            body = self.raw_body() if method == 'POST' else b''
+            if rest == '/index.html': rest = '/'
+            why = pc_refused(method, rest, body)
+            if why: return self.send_json(403, {'ok': False, 'error': why})
+            query = '&'.join(x for x in u.query.split('&') if x and not x.startswith('t=')) if rest == '/api/gambar' else u.query
+            try: a = app.relay.request(editor, method, rest, query, body, timeout=180, range_=self.headers.get('Range') if rest == '/api/video' else None)
+            except relay_mod.Offline as e:
+                if rest == '/': return self.send_raw(503, 'text/html; charset=utf-8', OFFLINE_PAGE.replace(b'__PESAN__', str(e).encode('utf-8')))
+                return self.send_json(503, {'ok': False, 'error': str(e)})
+            data, ctype = a['body'], a['ctype']
+            if rest == '/' and a['status'] == 200: data = pc_page(data, editor); ctype = 'text/html; charset=utf-8'
+            if method == 'POST': log(f'pc {editor} {rest} oleh {p["user"]} -> {a["status"]}')
+            return self.send_raw(a['status'], ctype, data, extra=a.get('headers'))
+
+        def pc_relay(self, path):
+            """The PCs' side: /pc-relay/ambil (ask for work) and /pc-relay/jawab (an answer). The key comes in a header."""
+            editor = self.headers.get('X-OLTI-Editor') or ''
+            if not app.relay.check_pc(editor, self.headers.get('X-OLTI-Key') or ''): return self.send_json(403, {'ok': False, 'error': 'PC tidak dikenal'})
+            b = json.loads((self.raw_body(MAX_ANSWER) or b'{}').decode('utf-8'))
+            if path == '/pc-relay/ambil': return self.send_json(200, {'ok': True, 'permintaan': app.relay.take(editor, b.get('versi'), b.get('tunggu') or 25)})
+            if path == '/pc-relay/jawab': return self.send_json(200, {'ok': app.relay.answer(editor, b.get('id'), b.get('status'), b.get('ctype'), b.get('body'), b.get('headers'))})
+            return self.send_json(404, {'ok': False, 'error': 'Tidak ada'})
+
         def body(self):
             n = int(self.headers.get('Content-Length') or 0)
             if n > MAX_BODY: raise ValueError('Data terlalu besar.')
@@ -88,6 +158,7 @@ def make_handler(app):
         def do_GET(self):
             u = urlparse(self.path); path = u.path; q = {k: v[0] for k, v in parse_qs(u.query).items()}
             try:
+                if PC_RE.match(path): return self.pc('GET')
                 if path == '/' or path.startswith('/undangan/'): return self.send_file(WEB / 'index.html')
                 if path.startswith('/static/'):
                     f = (WEB / path[len('/static/'):]).resolve()
@@ -105,6 +176,10 @@ def make_handler(app):
                 if path == '/api/riwayat': return self.send_json(200, dict(app.api.history(p, q.get('editor')), ok=True))
                 if path == '/api/naskah': return self.send_json(200, dict(app.api.scripts(p), ok=True))
                 if path == '/api/kandidat': return self.send_json(200, dict(app.api.candidates(p), ok=True))
+                if path == '/api/pc':   # the PCs this person may open, connected or not
+                    st = app.relay.state()
+                    pcs = [dict(st.get(e, {}), id=e, label=l, boleh_ubah=pc_allowed(p, e, 'POST')) for e, l in api_mod.EDITOR_LABEL.items() if pc_allowed(p, e, 'GET')]
+                    return self.send_json(200, {'ok': True, 'pc': pcs})
                 if path == '/api/pengguna':
                     if p['peran'] != 'admin': raise PermissionError('Hanya admin.')
                     return self.send_json(200, {'ok': True, 'pengguna': app.auth.overview()})
@@ -120,6 +195,8 @@ def make_handler(app):
             path = urlparse(self.path).path
             if not self.same_origin(): return self.send_json(403, {'ok': False, 'error': 'Permintaan ditolak.'})
             try:
+                if path.startswith('/pc-relay/'): return self.pc_relay(path)
+                if PC_RE.match(path): return self.pc('POST')
                 b = self.body()
                 if path == '/api/masuk':
                     try: token = app.auth.login(b.get('id') or b.get('user'), b.get('password'), self.address())
@@ -149,8 +226,10 @@ def make_handler(app):
                 return self.send_json(500, {'ok': False, 'error': 'Kesalahan di server website.'})
     return Handler
 
-import re
 re_token = re.compile(r'/undangan/[^/]+')
+OFFLINE_PAGE = ('<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/static/pc_offline.css"></head><body><div class="pesan">'
+                '<b>PC ini belum tersambung</b><p>__PESAN__</p><p class="m">Yang perlu menyala di PC itu: aplikasi atau agent OLTI versi v3.20 atau '
+                'lebih baru. Halaman ini dicoba lagi otomatis setiap 15 detik.</p></div><script src="/static/pc_offline.js"></script></body></html>').encode('utf-8')
 
 def main():
     cfg = config.load()

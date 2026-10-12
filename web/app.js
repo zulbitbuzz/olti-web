@@ -1,4 +1,5 @@
-// Bitbuzz OLTI website (2026-10-12). Stage 2: sign in, invitations, and the view pages (Dasbor, Riwayat, Naskah, Kandidat, Pengguna).
+// Bitbuzz OLTI website (2026-10-12): sign in, categories (OLTI first; more later), each PC's own OLTI app (Aplikasi PC),
+// the server summary pages (Dasbor, Riwayat, Naskah, Kandidat) and Pengguna.
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function api(path,body){const r=await fetch(path,{method:body?'POST':'GET',headers:Object.assign({'X-OLTI':'1'},body?{'Content-Type':'application/json'}:{}),body:body?JSON.stringify(body):undefined,credentials:'same-origin'});
@@ -27,16 +28,40 @@ $('fUndang').addEventListener('submit',async e=>{e.preventDefault();$('uPesan').
 $('keluar').addEventListener('click',async()=>{try{await api('/api/keluar',{})}catch(e){}tampilMasuk()});
 document.querySelectorAll('[data-lang]').forEach(b=>b.addEventListener('click',()=>{LANG=b.dataset.lang;try{localStorage.setItem('oltiweb_bahasa',LANG)}catch(e){}terjemahHalaman();if(SAYA)buka(HAL)}));
 function tema(x){document.documentElement.dataset.theme=x;$('tema').textContent=x==='light'?'🌙':'☀';try{localStorage.setItem('oltiweb_tema',x)}catch(e){}}
-$('tema').addEventListener('click',()=>tema(document.documentElement.dataset.theme==='light'?'dark':'light'));
+$('tema').addEventListener('click',()=>{tema(document.documentElement.dataset.theme==='light'?'dark':'light');if(HAL==='aplikasi')buka(HAL)});
 try{tema(localStorage.getItem('oltiweb_tema')||'dark')}catch(e){tema('dark')}
 // ----- pages -----
 let HAL='',TIMER=null;
-const HALAMAN=()=>[...(SAYA.peran!=='editor'?[['dasbor','Dasbor']]:[]),['riwayat','Riwayat'],['naskah','Naskah'],['kandidat','Kandidat'],...(SAYA.peran==='admin'?[['pengguna','Pengguna']]:[])];
-function nav(){$('nav').innerHTML=HALAMAN().map(([k,n])=>`<button data-hal="${k}" class="${k===HAL?'on':''}">${esc(t(n))}</button>`).join('');
+// Categories: each is a group of pages; a new category (e.g. another kind of content) is one more entry here plus its pages.
+const KATEGORI=()=>[
+ {nama:'OLTI · Rekap film',hal:[['aplikasi',SAYA.peran==='editor'?'Aplikasi saya':'Aplikasi PC','🖥'],...(SAYA.peran!=='editor'?[['dasbor','Dasbor','📊']]:[]),
+  ['riwayat','Riwayat','🕘'],['naskah','Naskah','📝'],['kandidat','Kandidat','🎯']]},
+ ...(SAYA.peran==='admin'?[{nama:'Website',hal:[['pengguna','Pengguna','👥']]}]:[])];
+const HALAMAN=()=>KATEGORI().flatMap(k=>k.hal);
+function nav(){$('nav').innerHTML=KATEGORI().map(k=>`<div class="kat">${esc(t(k.nama))}</div>`+k.hal.map(([h,n,i])=>`<button data-hal="${h}" class="${h===HAL?'on':''}" title="${esc(t(n))}"><span class="ik">${i}</span><span class="nm">${esc(t(n))}</span></button>`).join('')).join('');
  $('nav').querySelectorAll('[data-hal]').forEach(b=>b.addEventListener('click',()=>buka(b.dataset.hal)))}
+function ciut(x){$('app').classList.toggle('ciut',x)}
+$('ciut').addEventListener('click',()=>ciut(!$('app').classList.contains('ciut')));
 async function buka(h){HAL=h;nav();clearInterval(TIMER);try{sessionStorage.setItem('oltiweb_hal',h)}catch(e){}
+ $('isi').classList.toggle('penuh',h==='aplikasi');ciut(h==='aplikasi');
  $('isi').innerHTML=`<div class="m">${t('Sedang memuat…')}</div>`;
- try{await ({dasbor:hDasbor,riwayat:hRiwayat,naskah:hNaskah,kandidat:hKandidat,pengguna:hPengguna}[h])()}catch(e){$('isi').innerHTML=`<div class="card err">${esc(e.message)}</div>`}}
+ try{await ({aplikasi:hAplikasi,dasbor:hDasbor,riwayat:hRiwayat,naskah:hNaskah,kandidat:hKandidat,pengguna:hPengguna}[h])()}catch(e){$('isi').innerHTML=`<div class="card err">${esc(e.message)}</div>`}}
+window.addEventListener('message',e=>{if(e.origin!==location.origin||!e.data)return;
+ if(e.data.olti==='keluar')tampilMasuk();
+ if(e.data.olti==='halaman')try{sessionStorage.setItem('oltiweb_pc_hal_'+e.data.pc,e.data.hash||'')}catch(x){}});
+// Aplikasi PC: the OLTI app of a PC, exactly as on that PC (its version, files and queue), through the website
+let PCSEL='';
+async function hAplikasi(){const d=await api('/api/pc');const pcs=d.pc;if(!pcs.length)throw new Error(t('Tidak ada PC yang boleh dibuka.'));
+ try{PCSEL=PCSEL||sessionStorage.getItem('oltiweb_pc')||''}catch(e){}
+ if(!pcs.some(p=>p.id===PCSEL))PCSEL=(SAYA.peran==='editor'?pcs.find(p=>p.id===SAYA.editor):null)?.id||(pcs.find(p=>p.tersambung)||pcs[0]).id;
+ const bar=()=>pcs.length<2?'':pcs.map(p=>`<button class="sm pcb ${p.id===PCSEL?'on':''}" data-pc="${p.id}"><span class="dot ${p.tersambung?'hidup':''}"></span>${esc(p.label)}${p.versi?' <span class="m">'+esc(p.versi)+'</span>':''}</button>`).join('');
+ const sel=pcs.find(p=>p.id===PCSEL);
+ $('isi').innerHTML=`<div class="pcbar"><div class="row" id="pcList">${bar()}</div><div class="m kecil" id="pcNote">${sel&&!sel.boleh_ubah?t('Hanya melihat: tombol yang mengubah sesuatu ditolak.'):''}</div></div>
+  <iframe id="pcFrame" class="pcframe" title="OLTI"></iframe>`;
+ let hash='';try{hash=sessionStorage.getItem('oltiweb_pc_hal_'+PCSEL)||''}catch(e){}
+ $('pcFrame').src='/pc/'+PCSEL+'/'+hash;
+ const ikat=()=>$('pcList').querySelectorAll('[data-pc]').forEach(b=>b.addEventListener('click',()=>{PCSEL=b.dataset.pc;try{sessionStorage.setItem('oltiweb_pc',PCSEL)}catch(e){}hAplikasi()}));ikat();
+ TIMER=setInterval(async()=>{try{const x=await api('/api/pc');if(HAL!=='aplikasi')return;pcs.splice(0,pcs.length,...x.pc);$('pcList').innerHTML=bar();ikat()}catch(e){}},15000)}
 async function mulai(){const s=await api('/api/saya');if(!s.masuk)return tampilMasuk();SAYA=s.saya;
  $('sNama').textContent=SAYA.nama;$('sPeran').textContent=t(SAYA.peran==='admin'?'Admin':SAYA.peran==='boss'?'Boss':'Editor')+(SAYA.peran==='editor'?' · '+SAYA.label:'');
  tampil('app');let h='';try{h=sessionStorage.getItem('oltiweb_hal')||''}catch(e){}

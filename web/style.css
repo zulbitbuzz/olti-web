@@ -33,4 +33,16 @@ tr.klik{cursor:pointer} tr.klik:hover td{background:var(--card2)}
 .txt{white-space:pre-wrap;background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:10px;max-height:420px;overflow:auto}
 .tabs{display:flex;gap:6px;margin:8px 0}
 .hari{margin:16px 0 6px;font-weight:700}
-@media (max-width:760px){#app{grid-template-columns:1fr} aside{position:static;height:auto} nav{flex-direction:row;flex-wrap:wrap} main{padding:16px}}
+.kat{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--m);margin:10px 0 2px 4px}
+nav button{display:flex;gap:9px;align-items:center} .ik{width:18px;text-align:center} #keluar .ik{display:none}
+.brand #ciut{margin-left:auto}
+#app.ciut{grid-template-columns:64px 1fr} #app.ciut aside{padding:12px 8px;align-items:center} #app.ciut .nm,#app.ciut .kat,#app.ciut .saya .row{display:none!important}
+#app.ciut nav button{justify-content:center;padding:8px} #app.ciut .brand{flex-direction:column} #app.ciut .brand #ciut{margin:0}
+#app.ciut #keluar .ik{display:inline} #app.ciut .saya{width:100%}
+main.penuh{padding:0;max-width:none;display:flex;flex-direction:column;height:100vh}
+.pcbar{padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;gap:4px}
+.pcbar:has(#pcList:empty):has(#pcNote:empty){display:none}
+.pcb{display:inline-flex;gap:6px;align-items:center} .dot{width:8px;height:8px;border-radius:50%;background:var(--line2)} .dot.hidup{background:var(--ok)}
+.pcframe{flex:1;width:100%;border:0;background:var(--bg)}
+@media (max-width:760px){#app,#app.ciut{grid-template-columns:1fr} aside,#app.ciut aside{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center}
+ nav{flex-direction:row;flex-wrap:wrap} .kat{display:none} main{padding:16px} main.penuh{height:calc(100vh - 120px)}}
