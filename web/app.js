@@ -62,7 +62,8 @@ async function hAplikasi(){const d=await api('/api/pc');const pcs=d.pc;if(!pcs.l
  $('pcFrame').src='/pc/'+PCSEL+'/'+hash;
  const ikat=()=>$('pcList').querySelectorAll('[data-pc]').forEach(b=>b.addEventListener('click',()=>{PCSEL=b.dataset.pc;try{sessionStorage.setItem('oltiweb_pc',PCSEL)}catch(e){}hAplikasi()}));ikat();
  TIMER=setInterval(async()=>{try{const x=await api('/api/pc');if(HAL!=='aplikasi')return;pcs.splice(0,pcs.length,...x.pc);$('pcList').innerHTML=bar();ikat()}catch(e){}},15000)}
-async function mulai(){const s=await api('/api/saya');if(!s.masuk)return tampilMasuk();SAYA=s.saya;
+function situs(n){if(!n)return;document.title=n;document.querySelectorAll('.situs').forEach(x=>x.textContent=n);try{localStorage.setItem('oltiweb_situs',n)}catch(e){}}
+async function mulai(){const s=await api('/api/saya');situs(s.situs);if(!s.masuk)return tampilMasuk();SAYA=s.saya;
  $('sNama').textContent=SAYA.nama;$('sPeran').textContent=t(SAYA.peran==='admin'?'Admin':SAYA.peran==='boss'?'Boss':'Editor')+(SAYA.peran==='editor'?' · '+SAYA.label:'');
  tampil('app');let h='';try{h=sessionStorage.getItem('oltiweb_hal')||''}catch(e){}
  buka(HALAMAN().some(([k])=>k===h)?h:HALAMAN()[0][0])}
@@ -129,7 +130,7 @@ async function hPengguna(){const d=await api('/api/pengguna');
   $('uHasil').innerHTML=`<div class="card"><div>${t('Tautan undangan (berlaku')} ${x.berlaku_hari} ${t('hari, sekali pakai). Kirim ke orangnya:')}</div><div class="row" style="margin-top:6px"><input id="uLink" readonly value="${esc(x.tautan)}" style="flex:1"><button id="uSalin">${t('Salin')}</button></div></div>`;
   $('uSalin').addEventListener('click',()=>{navigator.clipboard.writeText(x.tautan);$('uSalin').textContent=t('Tersalin')})}catch(e){$('uHasil').innerHTML=`<div class="card err">${esc(e.message)}</div>`}}))}
 // ----- start -----
-(async()=>{terjemahHalaman();if(location.pathname.startsWith('/undangan/')){const tok=location.pathname.split('/undangan/')[1];
+(async()=>{try{situs(localStorage.getItem('oltiweb_situs'))}catch(e){}terjemahHalaman();if(location.pathname.startsWith('/undangan/')){const tok=location.pathname.split('/undangan/')[1];
   try{const u=await api('/api/undangan?t='+encodeURIComponent(tok));if(u.ok){$('uNama').textContent=u.nama;$('uId').value=u.saran_id||'';$('uId').minLength=u.min_id;$('uPass').minLength=$('uPass2').minLength=u.min_password;
    tampil('undangan');$('uAturan').textContent=`${t('ID minimal')} ${u.min_id} ${t('karakter (huruf, angka, titik, garis bawah atau strip). Password minimal')} ${u.min_password} ${t('karakter. Jangan dibagikan ke siapa pun.')}`;return}}catch(e){}
   history.replaceState(null,'','/');tampil('masuk');$('mPesan').textContent='Tautan undangan tidak berlaku lagi. Minta tautan baru ke admin.';return}

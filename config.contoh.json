@@ -1,6 +1,6 @@
 {
  "_catatan": "Salin menjadi config.json (config.json tidak masuk Git). Alamat dan port bisa diubah saat website dipindah ke PC lain atau domain.",
- "nama_situs": "Bitbuzz OLTI",
+ "nama_situs": "bitbuzzproduction-local",
  "host": "0.0.0.0",
  "port": 8080,
  "alamat_publik": "http://ZUL-KANTOR:8080",

@@ -1,6 +1,6 @@
 // Display language ID (default) / EN / KR for the website's own words; data (scripts, messages from OLTI) is never translated.
 const KAMUS={en:{
-'Masuk ke Bitbuzz OLTI':'Sign in to Bitbuzz OLTI','Nama pengguna':'Username','Password':'Password','Masuk':'Sign in',
+'Masuk ke Bitbuzz OLTI':'Sign in to Bitbuzz OLTI','Masuk ke':'Sign in to','Nama pengguna':'Username','Password':'Password','Masuk':'Sign in',
 'Belum punya ID? Minta tautan undangan ke admin.':'No ID yet? Ask the admin for an invitation link.','ID':'ID','Buat ID dan password':'Create your ID and password','ID (untuk masuk)':'ID (to sign in)','Simpan':'Save',
 'ID dan password tersimpan. Silakan masuk.':'ID and password saved. Please sign in.','ID minimal':'ID at least','karakter (huruf, angka, titik, garis bawah atau strip). Password minimal':'characters (letters, digits, dot, underscore or dash). Password at least','karakter. Jangan dibagikan ke siapa pun.':'characters. Never share it.',
 'Buat password':'Create a password','Password minimal 10 karakter. Jangan dibagikan ke siapa pun.':'At least 10 characters. Never share it.',
@@ -21,7 +21,7 @@ const KAMUS={en:{
 'OLTI · Rekap film':'OLTI · Film recaps','Website':'Website','Aplikasi PC':'PC apps','Aplikasi saya':'My app','Tidak ada PC yang boleh dibuka.':'No PC you may open.',
 'Hanya melihat: tombol yang mengubah sesuatu ditolak.':'View only: buttons that change something are refused.'
 },ko:{
-'Masuk ke Bitbuzz OLTI':'Bitbuzz OLTI 로그인','Nama pengguna':'사용자 이름','Password':'비밀번호','Masuk':'로그인',
+'Masuk ke Bitbuzz OLTI':'Bitbuzz OLTI 로그인','Masuk ke':'로그인 ·','Nama pengguna':'사용자 이름','Password':'비밀번호','Masuk':'로그인',
 'Belum punya ID? Minta tautan undangan ke admin.':'ID가 없나요? 관리자에게 초대 링크를 요청하세요.','ID':'ID','Buat ID dan password':'ID와 비밀번호 만들기','ID (untuk masuk)':'ID (로그인용)','Simpan':'저장',
 'ID dan password tersimpan. Silakan masuk.':'ID와 비밀번호를 저장했습니다. 로그인하세요.','ID minimal':'ID는 최소','karakter (huruf, angka, titik, garis bawah atau strip). Password minimal':'자(영문, 숫자, 점, 밑줄, 하이픈). 비밀번호는 최소','karakter. Jangan dibagikan ke siapa pun.':'자. 누구에게도 알려주지 마세요.',
 'Buat password':'비밀번호 만들기','Password minimal 10 karakter. Jangan dibagikan ke siapa pun.':'10자 이상. 누구에게도 알려주지 마세요.',

@@ -46,3 +46,4 @@ main.penuh{padding:0;max-width:none;display:flex;flex-direction:column;height:10
 .pcframe{flex:1;width:100%;border:0;background:var(--bg)}
 @media (max-width:760px){#app,#app.ciut{grid-template-columns:1fr} aside,#app.ciut aside{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center}
  nav{flex-direction:row;flex-wrap:wrap} .kat{display:none} main{padding:16px} main.penuh{height:calc(100vh - 120px)}}
+.brand .nm{min-width:0}.brand .nm b{display:block;font-size:13px;overflow-wrap:anywhere;line-height:1.25}

@@ -5,7 +5,7 @@
  const $=id=>document.getElementById(id);
  if(!/^(MANAGER|EDITOR_[1-5])$/.test(d.pc||'')||!d.path){$('pesan').textContent='Video tidak dikenal.';$('unduh').disabled=true;return}
  const src='/pc/'+d.pc+'/api/video?path='+encodeURIComponent(d.path), nama=String(d.path).split(/[\\/]/).pop();
- $('v').src=src;$('nama').textContent=String(d.path);document.title=nama+' · Bitbuzz OLTI';
+ $('v').src=src;$('nama').textContent=String(d.path);let situs='';try{situs=localStorage.getItem('oltiweb_situs')||''}catch(e){}document.title=nama+(situs?' · '+situs:'');
  try{const t=localStorage.getItem('oltiweb_tema');if(t)document.documentElement.dataset.theme=t}catch(e){}
  $('v').addEventListener('error',()=>{$('pesan').textContent='Video belum bisa diputar (PC mati atau video tidak ada).'});
  $('unduh').addEventListener('click',async()=>{
