@@ -95,7 +95,9 @@ def make_handler(app):
                     return self.send_json(404, {'ok': False, 'error': 'Tidak ada'})
                 if path == '/api/undangan':
                     user = app.auth.invitation(q.get('t', ''))
-                    return self.send_json(200, {'ok': bool(user), 'nama': app.auth.users[user]['nama'] if user else ''})
+                    return self.send_json(200, {'ok': bool(user), 'nama': app.auth.users[user]['nama'] if user else '',
+                                                'saran_id': (app.auth.users[user].get('login_id') or user) if user else '',
+                                                'min_id': auth_mod.MIN_ID, 'min_password': app.auth.min_password})
                 p = self.person()
                 if path == '/api/saya': return self.send_json(200, {'ok': True, 'masuk': bool(p), 'saya': app.api.me(p) if p else None, 'situs': app.cfg['nama_situs']})
                 if not p: return self.send_json(401, {'ok': False, 'error': 'Silakan masuk dulu.'})
@@ -120,12 +122,12 @@ def make_handler(app):
             try:
                 b = self.body()
                 if path == '/api/masuk':
-                    try: token = app.auth.login(b.get('user'), b.get('password'), self.address())
-                    except ValueError as e: log(f'login gagal {str(b.get("user"))[:20]} dari {self.address()}'); return self.send_json(401, {'ok': False, 'error': str(e)})
-                    log(f'login {str(b.get("user"))[:20]} dari {self.address()}')
+                    try: token = app.auth.login(b.get('id') or b.get('user'), b.get('password'), self.address())
+                    except ValueError as e: log(f'login gagal {str(b.get("id") or b.get("user"))[:30]} dari {self.address()}'); return self.send_json(401, {'ok': False, 'error': str(e)})
+                    log(f'login {str(b.get("id") or b.get("user"))[:30]} dari {self.address()}')
                     return self.send_json(200, {'ok': True}, cookie=self.cookie_value(token, auth_mod.MAX_S))
                 if path == '/api/undangan':
-                    user = app.auth.accept(b.get('t', ''), str(b.get('password') or ''))
+                    user = app.auth.accept(b.get('t', ''), str(b.get('password') or ''), str(b.get('id') or ''))
                     log(f'password diatur: {user}')
                     return self.send_json(200, {'ok': True, 'user': user})
                 p = self.person()

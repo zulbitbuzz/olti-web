@@ -1,7 +1,9 @@
 """People, passwords, invitations and sessions (2026-10-12).
 
 - Everyone has their own account: admin, boss, and one per editor (ava = EDITOR_1 ... aldis = EDITOR_5).
-- Nobody else ever types or sees a password: each person sets their own through a one-time invitation link (7 days).
+- Nobody else ever types or sees a password: each person opens a one-time invitation link (7 days) once and chooses their
+  own login ID (MIN_ID+ characters) and password (MIN_PASSWORD+ characters, setting 'password_minimal'); after that they
+  sign in with that ID and password only (2026-10-12, the user's choice).
 - Passwords are stored only as scrypt hashes with a random salt; tokens (invitation, session) only as SHA-256 hashes.
 - Login: at most FAILS_MAX wrong passwords per FAILS_WINDOW per account and per address, then a pause.
 - Sessions end after IDLE_S without use and after MAX_S in total; they survive a restart of the website.
@@ -15,7 +17,10 @@ PEOPLE = {   # username: (shown name, role, OLTI editor ID) — roles: admin (ev
     'ava': ('Ava', 'editor', 'EDITOR_1'), 'gista': ('Gista', 'editor', 'EDITOR_2'), 'ardi': ('Ardi', 'editor', 'EDITOR_3'),
     'jati': ('Jati', 'editor', 'EDITOR_4'), 'aldis': ('Aldis', 'editor', 'EDITOR_5'),
 }
-MIN_PASSWORD = 10
+MIN_PASSWORD = 5   # the user's choice for the office LAN; raise it (config 'password_minimal') before the website faces the internet
+MIN_ID, MAX_ID = 3, 30
+import re as _re
+ID_OK = _re.compile(r'^[A-Za-z0-9._-]+$')
 INVITE_S = 7 * 86400
 IDLE_S, MAX_S = 12 * 3600, 7 * 86400
 FAILS_MAX, FAILS_WINDOW = 5, 15 * 60
@@ -24,8 +29,9 @@ SCRYPT = dict(n=2 ** 14, r=8, p=1, dklen=32)
 def _h(token): return hashlib.sha256(token.encode()).hexdigest()
 
 class Auth:
-    def __init__(self, data_dir=None, clock=time.time):
+    def __init__(self, data_dir=None, clock=time.time, min_password=None):
         self.dir = Path(data_dir or config.DATA); self.now = clock; self.lock = threading.Lock(); self.fails = {}
+        self.min_password = int(min_password or config.load().get('password_minimal') or MIN_PASSWORD)
         self.users_f, self.invites_f, self.sessions_f = self.dir / 'pengguna.json', self.dir / 'undangan.json', self.dir / 'sesi.json'
         users = config.load_json(self.users_f, {})
         for u, (name, role, ed) in PEOPLE.items():   # the fixed people; a password is set only through an invitation
@@ -58,13 +64,23 @@ class Auth:
         v = config.load_json(self.invites_f, {}).get(_h(str(token)))
         return v['user'] if v and v['sampai'] > self.now() else None
 
-    def accept(self, token, password):
-        if len(password) < MIN_PASSWORD: raise ValueError(f'Password minimal {MIN_PASSWORD} karakter.')
+    def slot_of(self, login_id):
+        lid = str(login_id or '').strip().lower()
+        return next((k for k, v in self.users.items() if (v.get('login_id') or '').lower() == lid), None)
+
+    def accept(self, token, password, login_id=None):
+        if len(password) < self.min_password: raise ValueError(f'Password minimal {self.min_password} karakter.')
         with self.lock:
-            inv = config.load_json(self.invites_f, {}); v = inv.pop(_h(str(token)), None)
+            inv = config.load_json(self.invites_f, {}); v = inv.get(_h(str(token)))
             if not v or v['sampai'] <= self.now(): raise ValueError('Tautan undangan tidak berlaku lagi. Minta tautan baru ke admin.')
+            lid = str(login_id if login_id is not None else self.users[v['user']].get('login_id') or v['user']).strip()
+            if not MIN_ID <= len(lid) <= MAX_ID or not ID_OK.match(lid):
+                raise ValueError(f'ID minimal {MIN_ID} karakter (huruf, angka, titik, garis bawah atau strip, tanpa spasi).')
+            other = self.slot_of(lid)
+            if other and other != v['user']: raise ValueError('ID ini sudah dipakai orang lain. Pilih ID lain.')
+            inv.pop(_h(str(token)))
             h, salt = self.hash_password(password)
-            self.users[v['user']].update(hash=h, salt=salt, aktif=True, diatur=self.now()); config.save_json(self.users_f, self.users)
+            self.users[v['user']].update(login_id=lid, hash=h, salt=salt, aktif=True, diatur=self.now()); config.save_json(self.users_f, self.users)
             config.save_json(self.invites_f, inv)
             self._drop_sessions(v['user'])
         return v['user']
@@ -74,15 +90,15 @@ class Auth:
         t = [x for x in self.fails.get(key, []) if self.now() - x < FAILS_WINDOW]; self.fails[key] = t
         return len(t) >= FAILS_MAX
 
-    def login(self, user, password, address=''):
-        user = str(user or '').strip().lower()
-        keys = ('u:' + user, 'a:' + str(address))
+    def login(self, login_id, password, address=''):
+        lid = str(login_id or '').strip().lower(); user = self.slot_of(lid) or ''
+        keys = ('u:' + lid, 'a:' + str(address))
         with self.lock:
             if any(self._blocked(k) for k in keys): raise ValueError('Terlalu banyak percobaan. Coba lagi 15 menit lagi.')
         if not self.check_password(user, str(password or '')):
             with self.lock:
                 for k in keys: self.fails.setdefault(k, []).append(self.now())
-            raise ValueError('Nama pengguna atau password salah.')
+            raise ValueError('ID atau password salah.')
         with self.lock:
             for k in keys: self.fails.pop(k, None)
             token = secrets.token_urlsafe(32)
@@ -105,7 +121,7 @@ class Auth:
             if not s or not self.users.get(s['user'], {}).get('aktif', True): return None
             if self.now() - s['dipakai'] > 60: s['dipakai'] = self.now(); config.save_json(self.sessions_f, ses)
             u = self.users[s['user']]
-            return {'user': s['user'], 'nama': u['nama'], 'peran': u['peran'], 'editor': u['editor']}
+            return {'user': s['user'], 'login_id': u.get('login_id', ''), 'nama': u['nama'], 'peran': u['peran'], 'editor': u['editor']}
 
     def logout(self, token):
         with self.lock:
@@ -113,5 +129,5 @@ class Auth:
 
     def overview(self):
         """For the admin: who has set a password (never the hash)."""
-        return [{'user': k, 'nama': v['nama'], 'peran': v['peran'], 'editor': v['editor'], 'siap': bool(v.get('hash')), 'aktif': v.get('aktif', True)}
+        return [{'user': k, 'login_id': v.get('login_id', ''), 'nama': v['nama'], 'peran': v['peran'], 'editor': v['editor'], 'siap': bool(v.get('hash')), 'aktif': v.get('aktif', True)}
                 for k, v in self.users.items()]

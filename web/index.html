@@ -11,19 +11,20 @@
 <div id="masuk" class="hide">
  <form class="kotak" id="fMasuk" autocomplete="on">
   <div class="logo">B</div><h1 data-t>Masuk ke Bitbuzz OLTI</h1>
-  <label><span data-t>Nama pengguna</span><input id="mUser" autocomplete="username" required></label>
+  <label><span data-t>ID</span><input id="mUser" autocomplete="username" required></label>
   <label><span data-t>Password</span><input id="mPass" type="password" autocomplete="current-password" required></label>
   <button class="p" type="submit" data-t>Masuk</button><div id="mPesan" class="err"></div>
-  <div class="m kecil" data-t>Belum punya password? Minta tautan undangan ke admin.</div>
+  <div class="m kecil" data-t>Belum punya ID? Minta tautan undangan ke admin.</div>
  </form>
 </div>
 <div id="undangan" class="hide">
  <form class="kotak" id="fUndang">
-  <div class="logo">B</div><h1><span data-t>Buat password</span> <span id="uNama"></span></h1>
-  <div class="m" data-t>Password minimal 10 karakter. Jangan dibagikan ke siapa pun.</div>
-  <label><span data-t>Password baru</span><input id="uPass" type="password" autocomplete="new-password" minlength="10" required></label>
-  <label><span data-t>Ulangi password</span><input id="uPass2" type="password" autocomplete="new-password" minlength="10" required></label>
-  <button class="p" type="submit" data-t>Simpan password</button><div id="uPesan" class="err"></div>
+  <div class="logo">B</div><h1><span data-t>Buat ID dan password</span> <span id="uNama"></span></h1>
+  <div class="m" id="uAturan"></div>
+  <label><span data-t>ID (untuk masuk)</span><input id="uId" autocomplete="username" minlength="3" maxlength="30" required></label>
+  <label><span data-t>Password baru</span><input id="uPass" type="password" autocomplete="new-password" minlength="5" required></label>
+  <label><span data-t>Ulangi password</span><input id="uPass2" type="password" autocomplete="new-password" minlength="5" required></label>
+  <button class="p" type="submit" data-t>Simpan</button><div id="uPesan" class="err"></div>
  </form>
 </div>
 <div id="app" class="hide">

@@ -31,19 +31,24 @@ class AuthTests(unittest.TestCase):
     def test_invitation_password_login_and_limits(self):
         self.assertFalse(self.a.check_password('ava', 'x' * 12))                       # no password until invited
         tok = self.a.invite('ava'); self.assertEqual(self.a.invitation(tok), 'ava')
-        with self.assertRaises(ValueError): self.a.accept(tok, 'pendek')               # too short
-        self.a.accept(tok, 'kata sandi panjang')
+        with self.assertRaises(ValueError): self.a.accept(tok, 'abcd', 'ava')         # password under 5
+        with self.assertRaises(ValueError): self.a.accept(tok, 'abc12', 'av')         # ID under 3
+        with self.assertRaises(ValueError): self.a.accept(tok, 'abc12', 'ava zul')    # no spaces in an ID
+        self.a.accept(tok, 'kata sandi panjang', 'Ava.Editor1')                         # own ID, own password
+        self.assertIsNone(self.a.slot_of('ava'))                                       # the old name is not an ID
+        with self.assertRaises(ValueError): self.a.accept(self.a.invite('gista'), 'abc12', 'ava.editor1')   # ID taken (any case)
+        self.assertEqual(self.a.accept(self.a.invite('gista'), 'g1$t4', 'gis'), 'gista')                    # 3-letter ID, 5-character password
         self.assertIsNone(self.a.invitation(tok))                                      # one use
         raw = Path(self.d, 'pengguna.json').read_text(encoding='utf-8'); self.assertNotIn('kata sandi panjang', raw)   # only the hash
-        s = self.a.login('Ava', 'kata sandi panjang', '1.2.3.4'); self.assertEqual(self.a.session(s)['editor'], 'EDITOR_1')
+        s = self.a.login('ava.EDITOR1', 'kata sandi panjang', '1.2.3.4'); self.assertEqual(self.a.session(s)['editor'], 'EDITOR_1')
         self.assertNotIn(s, Path(self.d, 'sesi.json').read_text(encoding='utf-8'))      # session token only hashed
         for _ in range(A.FAILS_MAX):
-            with self.assertRaises(ValueError): self.a.login('ava', 'salah', '5.6.7.8')
-        with self.assertRaises(ValueError) as e: self.a.login('ava', 'kata sandi panjang', '9.9.9.9')
+            with self.assertRaises(ValueError): self.a.login('ava.editor1', 'salah', '5.6.7.8')
+        with self.assertRaises(ValueError) as e: self.a.login('ava.editor1', 'kata sandi panjang', '9.9.9.9')
         self.assertIn('Terlalu banyak', str(e.exception))                              # paused after too many wrong tries
-        self.clock[0] += A.FAILS_WINDOW + 1; self.assertTrue(self.a.login('ava', 'kata sandi panjang', '9.9.9.9'))
+        self.clock[0] += A.FAILS_WINDOW + 1; self.assertTrue(self.a.login('ava.editor1', 'kata sandi panjang', '9.9.9.9'))
         self.clock[0] += A.IDLE_S + 1; self.assertIsNone(self.a.session(s))            # idle session ends
-        old = self.a.invite('gista'); self.clock[0] += A.INVITE_S + 1
+        old = self.a.invite('jati'); self.clock[0] += A.INVITE_S + 1
         with self.assertRaises(ValueError): self.a.accept(old, 'x' * 12)               # expired invitation
 
 class ServerTests(unittest.TestCase):
@@ -51,7 +56,7 @@ class ServerTests(unittest.TestCase):
     def setUpClass(cls):
         cls.d = tempfile.mkdtemp(); cls.fake = FakeOlti(); S.LOGS = Path(cls.d) / 'logs'   # never the real log
         cls.auth = A.Auth(cls.d)
-        for u in ('admin', 'ava', 'boss'): cls.auth.accept(cls.auth.invite(u), 'password ' + u + ' panjang')
+        for u in ('admin', 'ava', 'boss'): cls.auth.accept(cls.auth.invite(u), 'password ' + u + ' panjang', 'id_' + u)
         app = S.App({'nama_situs': 'T', 'alamat_publik': '', 'https_saja': False}, auth=cls.auth, olti=O.Olti('http://x', master='m' * 64, opener=cls.fake))
         cls.srv = ThreadingHTTPServer(('127.0.0.1', 0), S.make_handler(app)); cls.port = cls.srv.server_address[1]
         threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
@@ -67,7 +72,7 @@ class ServerTests(unittest.TestCase):
             with urllib.request.urlopen(r) as x: return x.status, json.loads(x.read() or b'{}') if 'json' in x.headers.get('Content-Type', '') else x.read(), x.headers
         except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or b'{}'), e.headers
     def login(self, u):
-        code, _, h = self.req('/api/masuk', {'user': u, 'password': 'password ' + u + ' panjang'}); self.assertEqual(code, 200)
+        code, _, h = self.req('/api/masuk', {'id': 'ID_' + u, 'password': 'password ' + u + ' panjang'}); self.assertEqual(code, 200)
         c = h.get('Set-Cookie'); self.assertIn('HttpOnly', c); self.assertIn('SameSite=Strict', c); return c.split(';')[0]
     def test_roles_and_data(self):
         self.assertEqual(self.req('/api/dasbor')[0], 401)                                  # not signed in
@@ -90,7 +95,8 @@ class ServerTests(unittest.TestCase):
         code, body, h = self.req('/static/../oltiweb/auth.py'); self.assertNotEqual(code, 200)
         code, body, h = self.req('/'); self.assertEqual(code, 200)
         self.assertIn("script-src 'self'", h['Content-Security-Policy']); self.assertEqual(h['X-Frame-Options'], 'DENY')
-        self.assertEqual(self.req('/api/masuk', {'user': 'admin', 'password': 'salah'})[0], 401)
+        self.assertEqual(self.req('/api/masuk', {'id': 'id_admin', 'password': 'salah'})[0], 401)
+        self.assertEqual(self.req('/api/masuk', {'id': 'admin', 'password': 'password admin panjang'})[0], 401)   # the slot name is not the ID
     def test_page_scripts_are_valid(self):
         node = shutil.which('node')
         if not node: self.skipTest('node tidak ada')

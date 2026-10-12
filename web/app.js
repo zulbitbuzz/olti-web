@@ -19,11 +19,11 @@ let SAYA=null;
 function tampil(id){['masuk','undangan','app'].forEach(x=>$(x).classList.toggle('hide',x!==id));terjemahHalaman()}
 function tampilMasuk(){SAYA=null;tampil('masuk')}
 $('fMasuk').addEventListener('submit',async e=>{e.preventDefault();$('mPesan').textContent='';
- try{await api('/api/masuk',{user:$('mUser').value,password:$('mPass').value});$('mPass').value='';await mulai()}catch(err){$('mPesan').textContent=err.message}});
+ try{await api('/api/masuk',{id:$('mUser').value,password:$('mPass').value});$('mPass').value='';await mulai()}catch(err){$('mPesan').textContent=err.message}});
 $('fUndang').addEventListener('submit',async e=>{e.preventDefault();$('uPesan').textContent='';
  if($('uPass').value!==$('uPass2').value)return $('uPesan').textContent=t('Password tidak sama.');
- try{const tok=location.pathname.split('/undangan/')[1]||'';await api('/api/undangan',{t:tok,password:$('uPass').value});history.replaceState(null,'','/');
-  tampil('masuk');$('mPesan').className='ok';$('mPesan').textContent=t('Password tersimpan. Silakan masuk.')}catch(err){$('uPesan').textContent=err.message}});
+ try{const tok=location.pathname.split('/undangan/')[1]||'';await api('/api/undangan',{t:tok,id:$('uId').value.trim(),password:$('uPass').value});history.replaceState(null,'','/');
+  tampil('masuk');$('mPesan').className='ok';$('mPesan').textContent=t('ID dan password tersimpan. Silakan masuk.');$('mUser').value=$('uId').value.trim()}catch(err){$('uPesan').textContent=err.message}});
 $('keluar').addEventListener('click',async()=>{try{await api('/api/keluar',{})}catch(e){}tampilMasuk()});
 document.querySelectorAll('[data-lang]').forEach(b=>b.addEventListener('click',()=>{LANG=b.dataset.lang;try{localStorage.setItem('oltiweb_bahasa',LANG)}catch(e){}terjemahHalaman();if(SAYA)buka(HAL)}));
 function tema(x){document.documentElement.dataset.theme=x;$('tema').textContent=x==='light'?'🌙':'☀';try{localStorage.setItem('oltiweb_tema',x)}catch(e){}}
@@ -98,13 +98,14 @@ async function hKandidat(){const d=await api('/api/kandidat');
  $('kQ').addEventListener('input',draw);$('kF').addEventListener('change',draw);draw()}
 // Pengguna (admin): who has a password; one-time invitation links
 async function hPengguna(){const d=await api('/api/pengguna');
- $('isi').innerHTML=`<h2>${t('Pengguna')}</h2><div class="card"><table><tbody>${d.pengguna.map(u=>`<tr><td><b>${esc(u.nama)}</b><div class="m kecil">${esc(u.user)} · ${esc(t(u.peran==='admin'?'Admin':u.peran==='boss'?'Boss':'Editor'))}</div></td>
+ $('isi').innerHTML=`<h2>${t('Pengguna')}</h2><div class="card"><table><tbody>${d.pengguna.map(u=>`<tr><td><b>${esc(u.nama)}</b><div class="m kecil">ID: ${esc(u.login_id||'-')} · ${esc(t(u.peran==='admin'?'Admin':u.peran==='boss'?'Boss':'Editor'))}</div></td>
   <td>${u.siap?`<span class="b ok">${t('Siap')}</span>`:`<span class="b wr">${t('Belum mengatur password')}</span>`}</td><td><button class="sm" data-undang="${esc(u.user)}">${t('Buat tautan undangan')}</button></td></tr>`).join('')}</tbody></table></div><div id="uHasil"></div>`;
  $('isi').querySelectorAll('[data-undang]').forEach(b=>b.addEventListener('click',async()=>{try{const x=await api('/api/undang',{user:b.dataset.undang});
   $('uHasil').innerHTML=`<div class="card"><div>${t('Tautan undangan (berlaku')} ${x.berlaku_hari} ${t('hari, sekali pakai). Kirim ke orangnya:')}</div><div class="row" style="margin-top:6px"><input id="uLink" readonly value="${esc(x.tautan)}" style="flex:1"><button id="uSalin">${t('Salin')}</button></div></div>`;
   $('uSalin').addEventListener('click',()=>{navigator.clipboard.writeText(x.tautan);$('uSalin').textContent=t('Tersalin')})}catch(e){$('uHasil').innerHTML=`<div class="card err">${esc(e.message)}</div>`}}))}
 // ----- start -----
 (async()=>{terjemahHalaman();if(location.pathname.startsWith('/undangan/')){const tok=location.pathname.split('/undangan/')[1];
-  try{const u=await api('/api/undangan?t='+encodeURIComponent(tok));if(u.ok){$('uNama').textContent=u.nama;return tampil('undangan')}}catch(e){}
+  try{const u=await api('/api/undangan?t='+encodeURIComponent(tok));if(u.ok){$('uNama').textContent=u.nama;$('uId').value=u.saran_id||'';$('uId').minLength=u.min_id;$('uPass').minLength=$('uPass2').minLength=u.min_password;
+   tampil('undangan');$('uAturan').textContent=`${t('ID minimal')} ${u.min_id} ${t('karakter (huruf, angka, titik, garis bawah atau strip). Password minimal')} ${u.min_password} ${t('karakter. Jangan dibagikan ke siapa pun.')}`;return}}catch(e){}
   history.replaceState(null,'','/');tampil('masuk');$('mPesan').textContent='Tautan undangan tidak berlaku lagi. Minta tautan baru ke admin.';return}
  try{await mulai()}catch(e){tampilMasuk()}})();
