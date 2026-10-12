@@ -20,6 +20,7 @@ LOGS = ROOT / 'logs'
 COOKIE = 'olti_sesi'
 MAX_BODY = 1024 * 1024
 MAX_ANSWER = 25 * 1024 * 1024   # a PC's answer (pages, still images)
+MAX_PART = 9 * 1024 * 1024      # one 8 MB part of a video uploaded to a PC (/api/unggah-bagian)
 PC_RE = re.compile(r'^/pc/(MANAGER|EDITOR_[1-5])(/.*)?$')
 # actions that only make sense in front of that PC (the PC refuses them too: web_relay.refused)
 LOCAL_ONLY = {'/api/open', '/api/putar', '/api/capcut', '/api/typecast', '/api/hubungkan', '/api/shortcut', '/api/pertama', '/api/unggah', '/api/agent'}
@@ -117,7 +118,7 @@ def make_handler(app):
             if not p: return self.send_json(401, {'ok': False, 'error': 'Silakan masuk dulu.'})
             if not pc_allowed(p, editor, method):
                 return self.send_json(403, {'ok': False, 'error': 'Boss hanya bisa melihat.' if p['peran'] == 'boss' else 'Tidak boleh membuka PC ini.'})
-            body = self.raw_body() if method == 'POST' else b''
+            body = self.raw_body(MAX_PART if rest == '/api/unggah-bagian' else MAX_BODY) if method == 'POST' else b''
             if rest == '/index.html': rest = '/'
             why = pc_refused(method, rest, body)
             if why: return self.send_json(403, {'ok': False, 'error': why})
