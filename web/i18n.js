@@ -61,7 +61,9 @@ const KAMUS={en:{
 'Update log':'Update log','Tutup':'Close','⟳ Segarkan':'⟳ Refresh','Versi website':'Website version','Unggah video dari komputer ini':'Upload a video from this computer',
 'Klik atau tarik berkas .mp4 ke sini — dikirim ke PC yang dipilih':'Click or drop an .mp4 here — it is sent to the chosen PC','atau':'or',
 'Folder atau file video yang sudah ada di PC itu':'Video folder or file already on that PC','Hanya berkas .mp4.':'Only .mp4 files.','Mengunggah…':'Uploading…',
-'Memasukkan ke antrean…':'Adding to the queue…','Server website belum versi v4.0. Nyalakan ulang website (MULAI_WEBSITE.vbs) lalu muat ulang halaman ini.':'The website server is not v4.0 yet. Restart the website (MULAI_WEBSITE.vbs), then reload this page.'
+'Memasukkan ke antrean…':'Adding to the queue…','Prompt thumbnail (siap tempel)':'Thumbnail prompt (ready to paste)','Salin prompt':'Copy prompt','Salin semua':'Copy all',
+'Tempel ke pembuat gambar (mis. ChatGPT / Midjourney). Teks logo Korea sudah ada di dalam prompt; periksa ejaannya setelah gambar jadi.':'Paste it into an image generator (e.g. ChatGPT / Midjourney). The Korean logo text is inside the prompt; check its spelling once the image is made.',
+'Lihat lengkap (teks logo, arti KO · 中文 · ID, langkah kerja)':'Full version (logo text, meaning KO · 中文 · ID, steps)','Tidak bisa menyalin otomatis. Pilih teksnya lalu tekan Ctrl+C.':'Could not copy automatically. Select the text and press Ctrl+C.','Server website belum versi v4.0. Nyalakan ulang website (MULAI_WEBSITE.vbs) lalu muat ulang halaman ini.':'The website server is not v4.0 yet. Restart the website (MULAI_WEBSITE.vbs), then reload this page.'
 },ko:{
 'Masuk ke Bitbuzz OLTI':'Bitbuzz OLTI 로그인','Masuk ke':'로그인 ·','Nama pengguna':'사용자 이름','Password':'비밀번호','Masuk':'로그인',
 'Belum punya ID? Minta tautan undangan ke admin.':'ID가 없나요? 관리자에게 초대 링크를 요청하세요.','ID':'ID','Buat ID dan password':'ID와 비밀번호 만들기','ID (untuk masuk)':'ID (로그인용)','Simpan':'저장',
@@ -124,7 +126,9 @@ const KAMUS={en:{
 'Update log':'업데이트 내역','Tutup':'닫기','⟳ Segarkan':'⟳ 새로고침','Versi website':'웹사이트 버전','Unggah video dari komputer ini':'이 컴퓨터에서 영상 올리기',
 'Klik atau tarik berkas .mp4 ke sini — dikirim ke PC yang dipilih':'.mp4 를 클릭하거나 끌어다 놓으세요 — 고른 PC 로 보냅니다','atau':'또는',
 'Folder atau file video yang sudah ada di PC itu':'그 PC 에 이미 있는 영상 폴더 또는 파일','Hanya berkas .mp4.':'.mp4 파일만 됩니다.','Mengunggah…':'올리는 중…',
-'Memasukkan ke antrean…':'대기열에 넣는 중…','Server website belum versi v4.0. Nyalakan ulang website (MULAI_WEBSITE.vbs) lalu muat ulang halaman ini.':'웹사이트 서버가 아직 v4.0 이 아닙니다. 웹사이트를 다시 켠 뒤(MULAI_WEBSITE.vbs) 이 페이지를 새로고침하세요.'
+'Memasukkan ke antrean…':'대기열에 넣는 중…','Prompt thumbnail (siap tempel)':'썸네일 프롬프트 (바로 붙여넣기)','Salin prompt':'프롬프트 복사','Salin semua':'전체 복사',
+'Tempel ke pembuat gambar (mis. ChatGPT / Midjourney). Teks logo Korea sudah ada di dalam prompt; periksa ejaannya setelah gambar jadi.':'이미지 생성기(예: ChatGPT / Midjourney)에 붙여넣으세요. 한글 로고 문구가 프롬프트에 들어 있으니, 그림이 나오면 철자를 확인하세요.',
+'Lihat lengkap (teks logo, arti KO · 中文 · ID, langkah kerja)':'전체 보기 (로고 문구, 뜻 KO · 中文 · ID, 작업 순서)','Tidak bisa menyalin otomatis. Pilih teksnya lalu tekan Ctrl+C.':'자동 복사가 안 됩니다. 글자를 선택하고 Ctrl+C 를 누르세요.','Server website belum versi v4.0. Nyalakan ulang website (MULAI_WEBSITE.vbs) lalu muat ulang halaman ini.':'웹사이트 서버가 아직 v4.0 이 아닙니다. 웹사이트를 다시 켠 뒤(MULAI_WEBSITE.vbs) 이 페이지를 새로고침하세요.'
 }};
 let LANG='id';try{LANG=localStorage.getItem('oltiweb_bahasa')||'id'}catch(e){}
 function t(s){return LANG!=='id'&&KAMUS[LANG]&&KAMUS[LANG][s]||s}

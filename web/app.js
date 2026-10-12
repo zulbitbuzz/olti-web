@@ -186,6 +186,11 @@ async function hDubAntrean(){const pcs=await dubPcs();
  $('isi').innerHTML=`<h2>${t('Antrean')}</h2><p class="lead">${t('Diperbarui otomatis setiap 5 detik.')}</p><div class="row" style="margin-bottom:14px">${pcPilih(pcs)}</div><div class="card row" id="qHead"></div><div id="qIsi"></div>`;
  ikatPc(hDubAntrean);await draw();TIMER=setInterval(()=>draw().catch(()=>{}),5000)}
 let DUBTAG='';
+// copy: navigator.clipboard only works on https/localhost; on http://ZUL-KANTOR:8080 fall back to a hidden textarea
+function salin(teks,btn){const ok=()=>{if(btn){const a=btn.textContent;btn.textContent=t('Tersalin');setTimeout(()=>btn.textContent=a,1500)}};
+ if(navigator.clipboard&&window.isSecureContext)return navigator.clipboard.writeText(teks).then(ok);
+ const ta=document.createElement('textarea');ta.value=teks;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();
+ try{document.execCommand('copy');ok()}catch(e){alert(t('Tidak bisa menyalin otomatis. Pilih teksnya lalu tekan Ctrl+C.'))}ta.remove()}
 async function hDubHasil(){const pcs=await dubPcs();let d;
  $('isi').innerHTML=`<h2>${t('Hasil')}</h2><p class="lead">${t('Video jadi, subtitle, draf CapCut, judul dan prompt thumbnail.')}</p><div class="row" style="margin-bottom:14px">${pcPilih(pcs)}</div><div id="hIsi"></div>`;ikatPc(hDubHasil);
  try{d=await dubApi('/status')}catch(e){$('hIsi').innerHTML=`<div class="card kosong"><div class="bulat">${ic('monitor')}</div><b>${esc(t('PC ini belum tersambung'))}</b>${esc(e.message)}</div>`;return}
@@ -196,11 +201,20 @@ async function hDubHasil(){const pcs=await dubPcs();let d;
  $('hIsi').querySelectorAll('[data-tag]').forEach(b=>b.addEventListener('click',()=>{DUBTAG=b.dataset.tag;hDubHasil()}));
  const h=await dubApi('/hasil?tag='+encodeURIComponent(DUBTAG));const mp4=h.berkas.filter(f=>/\.mp4$/i.test(f.nama));
  const blok=(j,x)=>x?`<div class="card"><h3>${esc(t(j))}</h3><div class="txt">${esc(x)}</div></div>`:'';
+ // thumbnail prompt ready to paste: the English prompt is the ``` block of 썸네일_프롬프트.md
+ const kode=(String(h.prompt||'').match(/```[a-z]*\r?\n([\s\S]*?)```/)||[])[1]||'';
+ const kartuPrompt=h.prompt?`<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(t('Prompt thumbnail (siap tempel)'))}</h3>
+   <div class="row">${h.seri?`<span class="b ${h.thumbnail_ada?'ok':'wr'}">${esc(h.seri)} · ${esc(t(h.thumbnail_ada?'Thumbnail ada':'Thumbnail belum ada'))}</span>`:''}${kode?`<button class="sm p" id="hSalinPrompt">${esc(t('Salin prompt'))}</button>`:''}</div></div>
+   <p class="m kecil">${esc(t('Tempel ke pembuat gambar (mis. ChatGPT / Midjourney). Teks logo Korea sudah ada di dalam prompt; periksa ejaannya setelah gambar jadi.'))}</p>
+   ${kode?`<div class="txt kode">${esc(kode.trim())}</div>`:''}<details style="margin-top:10px"><summary class="m">${esc(t('Lihat lengkap (teks logo, arti KO · 中文 · ID, langkah kerja)'))}</summary><div class="txt">${esc(h.prompt)}</div></details></div>`:'';
+ const kartuJudul=h.judul?`<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(t('Judul dan teks thumbnail (KO · 中文 · ID)'))}</h3><button class="sm" id="hSalinJudul">${esc(t('Salin semua'))}</button></div><div class="txt" style="margin-top:10px">${esc(h.judul)}</div></div>`:'';
  $('hDetail').innerHTML=`${mp4.length?`<div class="card"><video class="pemutar" controls preload="metadata" src="${berkasUrl(h.tag,mp4[0].nama)}"></video>
    ${mp4.length>1?`<div class="row" style="margin-top:8px">${mp4.map((f,i)=>`<button class="sm ${i?'':'on'}" data-mp4="${esc(f.nama)}">${esc(f.nama.replace(/_한국어더빙\.mp4$/,''))}</button>`).join('')}</div>`:''}</div>`:''}
   <div class="card"><h3>${t('Berkas')}</h3><table><tbody>${h.berkas.map(f=>`<tr><td>${esc(f.nama)}</td><td class="m kecil">${f.kb.toLocaleString()} KB</td><td><a href="${berkasUrl(h.tag,f.nama)}" download="${esc(f.nama)}">${t('Unduh')}</a></td></tr>`).join('')}</tbody></table>
    <div class="m kecil" style="margin-top:8px">${t('Folder di PC')}: ${esc(h.folder)}</div>${h.capcut.length?`<div style="margin-top:8px"><span class="m kecil">${t('Draf CapCut (buka di CapCut PC itu)')}:</span> ${h.capcut.map(c=>`<span class="b ac">${esc(c)}</span>`).join(' ')}</div>`:''}</div>
-  ${blok('Laporan Claude (baris tidak yakin, peran baru)',h.laporan)}${blok('Judul dan teks thumbnail (KO · 中文 · ID)',h.judul)}${blok('Prompt thumbnail',h.prompt)}${blok('Hasil QC',h.qc)}`;
+  ${kartuJudul}${kartuPrompt}${blok('Laporan Claude (baris tidak yakin, peran baru)',h.laporan)}${blok('Hasil QC',h.qc)}`;
+ if($('hSalinPrompt'))$('hSalinPrompt').addEventListener('click',()=>salin(kode.trim(),$('hSalinPrompt')));
+ if($('hSalinJudul'))$('hSalinJudul').addEventListener('click',()=>salin(h.judul,$('hSalinJudul')));
  $('hDetail').querySelectorAll('[data-mp4]').forEach(b=>b.addEventListener('click',()=>{$('hDetail').querySelectorAll('[data-mp4]').forEach(x=>x.classList.toggle('on',x===b));$('hDetail').querySelector('video').src=berkasUrl(h.tag,b.dataset.mp4)}))}
 async function hDubSeri(){const pcs=await dubPcs();
  $('isi').innerHTML=`<h2>${t('Seri')}</h2><p class="lead">${t('Nama tokoh dan suara yang dipakai tetap di setiap episode. Diatur otomatis oleh Claude.')}</p><div class="row" style="margin-bottom:14px">${pcPilih(pcs)}</div><div id="sIsi"></div>`;ikatPc(hDubSeri);
@@ -302,7 +316,7 @@ async function hPengguna(){const d=await api('/api/pengguna');
   <td>${u.siap?`<span class="b ok">${t('Siap')}</span>`:`<span class="b wr">${t('Belum mengatur password')}</span>`}</td><td><button class="sm" data-undang="${esc(u.user)}">${t('Buat tautan undangan')}</button></td></tr>`).join('')}</tbody></table></div><div id="uHasil"></div>`;
  $('isi').querySelectorAll('[data-undang]').forEach(b=>b.addEventListener('click',async()=>{try{const x=await api('/api/undang',{user:b.dataset.undang});
   $('uHasil').innerHTML=`<div class="card"><div>${t('Tautan undangan (berlaku')} ${x.berlaku_hari} ${t('hari, sekali pakai). Kirim ke orangnya:')}</div><div class="row" style="margin-top:6px"><input id="uLink" readonly value="${esc(x.tautan)}" style="flex:1"><button id="uSalin">${t('Salin')}</button></div></div>`;
-  $('uSalin').addEventListener('click',()=>{navigator.clipboard.writeText(x.tautan);$('uSalin').textContent=t('Tersalin')})}catch(e){$('uHasil').innerHTML=`<div class="card err">${esc(e.message)}</div>`}}))}
+  $('uSalin').addEventListener('click',()=>salin(x.tautan,$('uSalin')))}catch(e){$('uHasil').innerHTML=`<div class="card err">${esc(e.message)}</div>`}}))}
 // ----- start -----
 (async()=>{try{situs(localStorage.getItem('oltiweb_situs'))}catch(e){}terjemahHalaman();if(location.pathname.startsWith('/undangan/')){const tok=location.pathname.split('/undangan/')[1];
   try{const u=await api('/api/undangan?t='+encodeURIComponent(tok));if(u.ok){$('uNama').textContent=u.nama;$('uId').value=u.saran_id||'';$('uId').minLength=u.min_id;$('uPass').minLength=$('uPass2').minLength=u.min_password;
