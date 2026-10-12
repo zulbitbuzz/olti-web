@@ -58,6 +58,7 @@ class ServerTests(unittest.TestCase):
         cls.auth = A.Auth(cls.d)
         for u in ('admin', 'ava', 'boss'): cls.auth.accept(cls.auth.invite(u), 'password ' + u + ' panjang', 'id_' + u)
         app = S.App({'nama_situs': 'T', 'alamat_publik': '', 'https_saja': False}, auth=cls.auth, olti=O.Olti('http://x', master='m' * 64, opener=cls.fake))
+        cls.app = app
         cls.srv = ThreadingHTTPServer(('127.0.0.1', 0), S.make_handler(app)); cls.port = cls.srv.server_address[1]
         threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
     @classmethod
@@ -97,6 +98,26 @@ class ServerTests(unittest.TestCase):
         self.assertIn("script-src 'self'", h['Content-Security-Policy']); self.assertEqual(h['X-Frame-Options'], 'DENY')
         self.assertEqual(self.req('/api/masuk', {'id': 'id_admin', 'password': 'salah'})[0], 401)
         self.assertEqual(self.req('/api/masuk', {'id': 'admin', 'password': 'password admin panjang'})[0], 401)   # the slot name is not the ID
+    def test_dubbing_panel(self):
+        self.assertEqual(self.req('/api/dub/EDITOR_1/status')[0], 401)                      # not signed in
+        ava = self.login('ava')
+        code, d, _ = self.req('/api/dub/pc', cookie=ava); self.assertEqual(code, 200); self.assertEqual(len(d['pc']), 6)
+        code, d, _ = self.req('/api/dub/EDITOR_2/status', cookie=ava); self.assertEqual(code, 503); self.assertIn('Panel Dubbing', d['error'])
+        self.assertEqual(self.req('/dub-relay/ambil', {'tunggu': 0}, headers={'X-OLTI-Editor': 'EDITOR_2', 'X-OLTI-Key': 'salah'})[0], 403)
+        key = self.app.olti.key('EDITOR_2'); pc = {'X-OLTI-Editor': 'EDITOR_2', 'X-OLTI-Key': key}
+        self.assertEqual(self.req('/dub-relay/ambil', {'tunggu': 0}, headers=pc)[0], 200)   # the PC is now connected
+        def panel():   # the PC takes the request and answers it (any person may use any PC for Dubbing)
+            import base64
+            for _ in range(50):
+                got = self.req('/dub-relay/ambil', {'tunggu': 1}, headers=pc)[1]['permintaan']
+                if got:
+                    r = got[0]; self.assertEqual(r['path'], '/status')
+                    self.req('/dub-relay/jawab', {'id': r['id'], 'status': 200, 'ctype': 'application/json',
+                                                  'body': base64.b64encode(b'{"ok": true, "items": []}').decode()}, headers=pc); return
+        t = threading.Thread(target=panel); t.start()
+        code, d, _ = self.req('/api/dub/EDITOR_2/status', cookie=ava); t.join()
+        self.assertEqual(code, 200); self.assertEqual(d['items'], [])
+        self.assertEqual(self.req('/api/dub/EDITOR_2/../status', cookie=ava)[0], 404)        # only plain action names
     def test_page_scripts_are_valid(self):
         node = shutil.which('node')
         if not node: self.skipTest('node tidak ada')

@@ -22,6 +22,8 @@ MAX_BODY = 1024 * 1024
 MAX_ANSWER = 25 * 1024 * 1024   # a PC's answer (pages, still images)
 MAX_PART = 9 * 1024 * 1024      # one 8 MB part of a video uploaded to a PC (/api/unggah-bagian)
 PC_RE = re.compile(r'^/pc/(MANAGER|EDITOR_[1-5])(/.*)?$')
+DUB_RE = re.compile(r'^/api/dub/(MANAGER|EDITOR_[1-5])(/[a-z]+)$')
+DUB_OFFLINE = 'Panel Dubbing di PC ini belum tersambung (PC mati, atau MULAI_PANEL_DUBBING belum dinyalakan).'
 # actions that only make sense in front of that PC (the PC refuses them too: web_relay.refused)
 LOCAL_ONLY = {'/api/open', '/api/putar', '/api/capcut', '/api/typecast', '/api/hubungkan', '/api/shortcut', '/api/pertama', '/api/unggah', '/api/agent'}
 
@@ -36,6 +38,9 @@ class App:
         self.olti = olti or olti_mod.Olti(cfg['olti_server'], cfg['olti_folder_admin'])
         self.api = api_mod.Api(self.olti)
         self.relay = relay_mod.Relay(self.olti.key, list(api_mod.EDITOR_LABEL))
+        # Dubbing CN→KO (2026-10-12): each PC's Dubbing panel (skill bitbuzz-cn-dubbing, cd_panel.py) asks on its own channel
+        # with the same editor key; kept apart from the OLTI app relay so the two never mix.
+        self.dub = relay_mod.Relay(self.olti.key, list(api_mod.EDITOR_LABEL))
 
 def pc_allowed(person, editor, method):
     """Admin: every PC. Boss: every PC, looking only (GET). Editor: only their own PC."""
@@ -141,6 +146,27 @@ def make_handler(app):
             if path == '/pc-relay/jawab': return self.send_json(200, {'ok': app.relay.answer(editor, b.get('id'), b.get('status'), b.get('ctype'), b.get('body'), b.get('headers'))})
             return self.send_json(404, {'ok': False, 'error': 'Tidak ada'})
 
+        def dub(self, method):
+            """/api/dub/<PC>/<action>: one request to that PC's Dubbing panel. Everyone signed in may use every PC (2026-10-12)."""
+            u = urlparse(self.path); m = DUB_RE.match(u.path); editor, rest = m.group(1), m.group(2)
+            p = self.person()
+            if not p: return self.send_json(401, {'ok': False, 'error': 'Silakan masuk dulu.'})
+            body = self.raw_body() if method == 'POST' else b''
+            try: a = app.dub.request(editor, method, rest, u.query, body, timeout=180, range_=self.headers.get('Range') if rest == '/berkas' else None)
+            except relay_mod.Offline as e:
+                return self.send_json(503, {'ok': False, 'error': DUB_OFFLINE if 'belum tersambung' in str(e) else str(e)})
+            if method == 'POST': log(f'dub {editor} {rest} oleh {p["user"]} -> {a["status"]}')
+            return self.send_raw(a['status'], a['ctype'], a['body'], kind='api', extra=a.get('headers'))
+
+        def dub_relay(self, path):
+            """The Dubbing panels' side: /dub-relay/ambil and /dub-relay/jawab, same key rules as /pc-relay/."""
+            editor = self.headers.get('X-OLTI-Editor') or ''
+            if not app.dub.check_pc(editor, self.headers.get('X-OLTI-Key') or ''): return self.send_json(403, {'ok': False, 'error': 'PC tidak dikenal'})
+            b = json.loads((self.raw_body(MAX_ANSWER) or b'{}').decode('utf-8'))
+            if path == '/dub-relay/ambil': return self.send_json(200, {'ok': True, 'permintaan': app.dub.take(editor, b.get('versi'), b.get('tunggu') or 25)})
+            if path == '/dub-relay/jawab': return self.send_json(200, {'ok': app.dub.answer(editor, b.get('id'), b.get('status'), b.get('ctype'), b.get('body'), b.get('headers'))})
+            return self.send_json(404, {'ok': False, 'error': 'Tidak ada'})
+
         def body(self):
             n = int(self.headers.get('Content-Length') or 0)
             if n > MAX_BODY: raise ValueError('Data terlalu besar.')
@@ -160,6 +186,7 @@ def make_handler(app):
             u = urlparse(self.path); path = u.path; q = {k: v[0] for k, v in parse_qs(u.query).items()}
             try:
                 if PC_RE.match(path): return self.pc('GET')
+                if DUB_RE.match(path): return self.dub('GET')
                 if path == '/' or path.startswith('/undangan/'): return self.send_file(WEB / 'index.html')
                 if path.startswith('/static/'):
                     f = (WEB / path[len('/static/'):]).resolve()
@@ -181,6 +208,9 @@ def make_handler(app):
                     st = app.relay.state()
                     pcs = [dict(st.get(e, {}), id=e, label=l, boleh_ubah=pc_allowed(p, e, 'POST')) for e, l in api_mod.EDITOR_LABEL.items() if pc_allowed(p, e, 'GET')]
                     return self.send_json(200, {'ok': True, 'pc': pcs})
+                if path == '/api/dub/pc':   # every PC with its Dubbing panel state (no per-editor limits for Dubbing)
+                    st = app.dub.state()
+                    return self.send_json(200, {'ok': True, 'pc': [dict(st.get(e, {}), id=e, label=l) for e, l in api_mod.EDITOR_LABEL.items()]})
                 if path == '/api/pengguna':
                     if p['peran'] != 'admin': raise PermissionError('Hanya admin.')
                     return self.send_json(200, {'ok': True, 'pengguna': app.auth.overview()})
@@ -197,7 +227,9 @@ def make_handler(app):
             if not self.same_origin(): return self.send_json(403, {'ok': False, 'error': 'Permintaan ditolak.'})
             try:
                 if path.startswith('/pc-relay/'): return self.pc_relay(path)
+                if path.startswith('/dub-relay/'): return self.dub_relay(path)
                 if PC_RE.match(path): return self.pc('POST')
+                if DUB_RE.match(path): return self.dub('POST')
                 b = self.body()
                 if path == '/api/masuk':
                     try: token = app.auth.login(b.get('id') or b.get('user'), b.get('password'), self.address())

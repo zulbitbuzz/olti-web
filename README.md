@@ -6,7 +6,8 @@ Website OLTI (Jalan A): aplikasi OLTI lengkap lewat browser. Pekerjaan berat (re
 - **Ringkasan server**: Dasbor, Riwayat, Naskah, Kandidat langsung dari server LAN OLTI (juga saat PC editor mati).
 - Video hasil bisa diputar dan diunduh di browser. Tombol yang harus di depan PC (Buka folder, Buka CapCut, login akun, pasang update) hanya di PC itu.
 - Hak akses: admin semua PC; boss semua PC tapi hanya melihat; editor hanya PC-nya sendiri.
-- Kategori: menu dikelompokkan per kategori (OLTI · Rekap film). Kategori baru = satu entri di `KATEGORI` (`web/app.js`) plus halamannya.
+- Kategori: kotak pilihan kategori di atas menu (OLTI · Rekap film, Dubbing CN→KO, Website untuk admin). Kategori baru = satu entri di `KATEGORI` (`web/app.js`) plus halamannya.
+- **Dubbing CN→KO**: video Mandarin → dubbing + subtitle Korea, dikerjakan di PC yang dipilih (skill `bitbuzz-cn-dubbing`). Di tiap PC harus menyala `MULAI_PANEL_DUBBING.vbs` (folder skill; taruh pintasannya di `shell:startup`). Semua orang yang login boleh memakai PC mana pun. Claude di PC itu menerjemahkan otomatis.
 - Hanya memakai Python bawaan (tanpa paket tambahan). Kunci server OLTI hanya dibaca server website (dari `bridge_v4.json` folder admin), tidak pernah dikirim ke browser.
 
 ## Menyalakan

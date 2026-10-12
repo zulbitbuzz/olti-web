@@ -60,8 +60,8 @@ let HAL='',TIMER=null;
 const KATEGORI=()=>[
  {id:'olti',nama:'OLTI',sub:'Rekap film',ikon:'film',hal:[['olti_beranda','Beranda','home'],['aplikasi',SAYA.peran==='editor'?'Aplikasi saya':'Aplikasi PC','monitor'],
   ...(SAYA.peran!=='editor'?[['dasbor','Dasbor','chart']]:[]),['riwayat','Riwayat','clock'],['naskah','Naskah','file'],['kandidat','Kandidat','target']]},
- {id:'dub',nama:'Dubbing',sub:'CN → KO',ikon:'lang',hal:[['dub_beranda','Beranda','home'],['dub_buat','Buat dubbing','upload','Segera'],['dub_antrean','Antrean','list','Segera'],
-  ['dub_hasil','Hasil','play','Segera'],['dub_seri','Seri','layers','Segera'],['dub_pc','Kesiapan PC','check','Segera']]},
+ {id:'dub',nama:'Dubbing',sub:'CN → KO',ikon:'lang',hal:[['dub_beranda','Beranda','home'],['dub_buat','Buat dubbing','upload'],['dub_antrean','Antrean','list'],
+  ['dub_hasil','Hasil','play'],['dub_seri','Seri','layers'],['dub_pc','Kesiapan PC','check']]},
  ...(SAYA.peran==='admin'?[{id:'web',nama:'Website',sub:'Admin',ikon:'users',hal:[['pengguna','Pengguna','users']]}]:[])];
 const HALAMAN=()=>KATEGORI().flatMap(k=>k.hal);
 const katDari=h=>KATEGORI().find(k=>k.hal.some(([x])=>x===h))||KATEGORI()[0];
@@ -76,7 +76,8 @@ $('ciut').addEventListener('click',()=>ciut(!$('app').classList.contains('ciut')
 async function buka(h){HAL=h;nav();clearInterval(TIMER);try{sessionStorage.setItem('oltiweb_hal',h)}catch(e){}
  $('isi').classList.toggle('penuh',h==='aplikasi');ciut(h==='aplikasi');$('sayaMenu').classList.add('hide');
  $('isi').innerHTML=`<div class="m">${t('Sedang memuat…')}</div>`;
- const H={olti_beranda:hOltiBeranda,aplikasi:hAplikasi,dasbor:hDasbor,riwayat:hRiwayat,naskah:hNaskah,kandidat:hKandidat,pengguna:hPengguna,dub_beranda:hDubBeranda};
+ const H={olti_beranda:hOltiBeranda,aplikasi:hAplikasi,dasbor:hDasbor,riwayat:hRiwayat,naskah:hNaskah,kandidat:hKandidat,pengguna:hPengguna,
+  dub_beranda:hDubBeranda,dub_buat:hDubBuat,dub_antrean:hDubAntrean,dub_hasil:hDubHasil,dub_seri:hDubSeri,dub_pc:hDubPc};
  try{await (H[h]||hSegera)()}catch(e){$('isi').innerHTML=`<div class="card err">${esc(e.message)}</div>`}}
 // ----- category home pages: greeting + quick action cards -----
 function sapaan(){const j=+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'numeric',hour12:false}).format(new Date());
@@ -97,12 +98,91 @@ async function hOltiBeranda(){const d=await api('/api/riwayat');const today=hari
  ikatAksi()}
 async function hDubBeranda(){
  $('isi').innerHTML=heroHtml('Dubbing home','Video Mandarin mana yang mau dibuat versi Korea?','Sulih suara Korea + subtitle Korea untuk video anime AI Tiongkok. Setiap PC memproses sendiri; website ini panel kontrolnya.')+
-  aksiHtml([['dub_buat','Buat dubbing','upload','Tempel folder video, pilih PC, mulai',1],['dub_antrean','Antrean','list','Status tiap video per tahap',1],['dub_hasil','Hasil','play','Video, SRT, CapCut, judul dan thumbnail',1],
-   ['dub_seri','Seri','layers','Nama tokoh dan suara tiap seri',1],['dub_pc','Kesiapan PC','check','ffmpeg, Python, API key, CapCut',1]])+
+  aksiHtml([['dub_buat','Buat dubbing','upload','Tempel folder video, pilih PC, mulai'],['dub_antrean','Antrean','list','Status tiap video per tahap'],['dub_hasil','Hasil','play','Video, SRT, CapCut, judul dan thumbnail'],
+   ['dub_seri','Seri','layers','Nama tokoh dan suara tiap seri'],['dub_pc','Kesiapan PC','check','ffmpeg, Python, API key, CapCut']])+
   `<div class="card"><h3>${esc(t('Alur kerja'))}</h3><div class="langkah">${[['1','Tempel folder video','Video mp4 Mandarin (suara + subtitle) masuk antrean PC'],['2','Mesin PC menyiapkan','Baca subtitle, pisahkan suara dan BGM, kenali pembicara, teks panel'],
    ['3','Claude menerjemahkan','Peran, suara, terjemahan Korea dan teks panel, otomatis'],['4','Render dan CapCut','Dubbing Typecast, kotak penutup, subtitle Korea, QC, draf CapCut'],['5','Hasil siap','Video, SRT, judul dan prompt thumbnail (KO · 中文 · ID)']]
    .map(([n,j,k])=>`<div class="stat"><span class="b ac">${n}</span><b>${esc(t(j))}</b><span class="m kecil">${esc(t(k))}</span></div>`).join('')}</div></div>`;
  ikatAksi()}
+// ----- Dubbing CN→KO: each PC's Dubbing panel (skill bitbuzz-cn-dubbing, cd_panel.py) through the website -----
+let DUBPC='';
+async function dubPcs(){const pcs=(await api('/api/dub/pc')).pc;try{DUBPC=DUBPC||sessionStorage.getItem('oltiweb_dubpc')||''}catch(e){}
+ if(!pcs.some(p=>p.id===DUBPC))DUBPC=(pcs.find(p=>p.tersambung)||pcs[0]||{}).id||'';return pcs}
+function pcPilih(pcs,ulang){return `<div class="pcpilih"><span class="m kecil">${esc(t('PC'))}</span><select id="dubPc">${pcs.map(p=>`<option value="${p.id}" ${p.id===DUBPC?'selected':''}>${p.tersambung?'●':'○'} ${esc(p.label)}${p.tersambung?'':' — '+esc(t('belum tersambung'))}</option>`).join('')}</select></div>`}
+function ikatPc(ulang){const s=$('dubPc');if(s)s.addEventListener('change',()=>{DUBPC=s.value;try{sessionStorage.setItem('oltiweb_dubpc',DUBPC)}catch(e){}ulang()})}
+const dubApi=(p,b)=>api('/api/dub/'+DUBPC+p,b);
+const berkasUrl=(tag,nama)=>'/api/dub/'+DUBPC+'/berkas?'+new URLSearchParams({tag,nama});
+const DST={queued:['Menunggu giliran','',0],prepping:['Mesin menyiapkan','ac',1],prepped:['Claude menerjemahkan','ac',2],ready:['Menunggu render','ac',3],
+ rendering:['Dubbing, render, QC','ac',3],needs_split:['Claude membagi video','wr',3],done:['Selesai','ok',4],error:['Gagal','er',-1]};
+const TAHAP=['Antre','Persiapan','Terjemahan','Render','Selesai'];
+// step names come from cd_queue.py (Korean); shown in the website's language
+const LANGKAH={'트랙 확인':'Cek trek audio','자막 읽기':'Membaca subtitle','음원 분리':'Memisahkan suara dan BGM','화자 묶기':'Mengenali pembicara','창 글자 찾기':'Mencari teks panel',
+ '화면 모음':'Gambar wajah per dialog','번역 시트':'Tabel terjemahan','더빙(TTS)':'Dubbing Typecast','렌더':'Render video','검수':'QC','SRT':'Subtitle SRT','캡컷':'Draf CapCut','대본 표':'Tabel naskah'};
+const langkah=s=>{const m=String(s||'').match(/^(.*?)(_Part\d+of\d+)?$/);return t(LANGKAH[m[1]]||m[1])+(m[2]?' · '+m[2].slice(1):'')};
+function tahapHtml(st){const i=(DST[st]||['','',0])[2];return `<div class="tahap">${TAHAP.map((n,k)=>`<span class="${i<0?'':k<i?'lewat':k===i?'kini':''}">${esc(t(n))}</span>`).join('')}</div>`}
+const namaVideo=v=>String(v||'').split(/[\\/]/).pop();
+async function hDubBuat(){const pcs=await dubPcs();const pc=pcs.find(p=>p.id===DUBPC);
+ $('isi').innerHTML=`<h2>${t('Buat dubbing')}</h2><p class="lead">${t('Video Mandarin (suara + subtitle tertanam) diproses di PC yang dipilih. Semua tahap berjalan sendiri sampai hasil siap.')}</p>
+  <div class="dua"><div class="card"><h3>${t('Video')}</h3>${pcPilih(pcs)}
+   <label class="lbl">${t('Folder atau file video di PC itu')}<input id="dPath" placeholder="D:\\Video\\Seri A\\Episode 1"></label>
+   <label class="lbl">${t('Folder proyek (opsional)')}<input id="dProj" placeholder="${esc(t('Kosongkan: dicari otomatis (folder yang berisi series)'))}"></label>
+   <div class="row" style="margin-top:6px"><button class="p" id="dMulai" ${pc&&pc.tersambung?'':'disabled'}>${t('Masukkan ke antrean')}</button><span id="dPesan" class="m kecil"></span></div>
+   ${pc&&!pc.tersambung?`<div class="b wr" style="margin-top:10px">${esc(t('Panel Dubbing di PC ini belum tersambung.'))}</div>`:''}</div>
+  <div class="card"><h3>${t('Yang terjadi setelah ini')}</h3><ol class="m daftar"><li>${t('Mesin PC membaca subtitle, memisahkan suara dan BGM, mengenali pembicara dan teks panel.')}</li>
+   <li>${t('Claude di PC itu menentukan peran, suara, dan menerjemahkan ke Korea secara otomatis.')}</li><li>${t('Dubbing Typecast, kotak penutup, subtitle Korea, QC, lalu draf CapCut.')}</li>
+   <li>${t('Hasil muncul di halaman Hasil. Video 100 menit di PC tanpa GPU butuh sekitar 8–10 jam.')}</li></ol></div></div>`;
+ ikatPc(hDubBuat);
+ $('dMulai').addEventListener('click',async()=>{$('dPesan').textContent=t('Mengirim…');$('dMulai').disabled=true;
+  try{await dubApi('/tambah',{path:$('dPath').value,project:$('dProj').value});$('dPesan').innerHTML=`<span class="ok">${esc(t('Masuk antrean.'))}</span> <button class="sm" id="dLihat">${esc(t('Lihat antrean'))}</button>`;
+   $('dLihat').addEventListener('click',()=>buka('dub_antrean'))}catch(e){$('dPesan').innerHTML=`<span class="err">${esc(e.message)}</span>`}$('dMulai').disabled=false})}
+async function hDubAntrean(){const pcs=await dubPcs();
+ const draw=async()=>{let d;try{d=await dubApi('/status')}catch(e){if(HAL!=='dub_antrean')return;$('qIsi').innerHTML=`<div class="card kosong"><div class="bulat">${ic('monitor')}</div><b>${esc(t('PC ini belum tersambung'))}</b>${esc(e.message)}</div>`;return}
+  if(HAL!=='dub_antrean')return;
+  $('qHead').innerHTML=`<span class="b ${d.worker?'ok':''}">${esc(t(d.worker?'Antrean berjalan':'Antrean berhenti'))}</span><span class="b ${d.claude.keadaan==='berjalan'?'ac':''}">Claude: ${esc(d.claude.keadaan==='berjalan'?t('bekerja')+' · '+d.claude.tag:t('menunggu'))}</span>
+   <span class="m kecil">${esc(d.claude.pesan||'')}</span><span style="flex:1"></span><button class="sm" data-op="${d.worker?'stop':'start'}">${esc(t(d.worker?'Hentikan antrean':'Jalankan antrean'))}</button>`;
+  const gagal=d.claude_gagal||{};
+  $('qIsi').innerHTML=d.items.length?d.items.slice().reverse().map(it=>{const s=DST[it.status]||[it.status,'',0];
+   return `<div class="card antre"><div class="row" style="justify-content:space-between"><div><b>${esc(it.tag)}</b><div class="m kecil">${esc(it.video)}</div></div><span class="b ${s[1]}">${esc(t(s[0]))}</span></div>
+    ${tahapHtml(it.status)}${it.step&&['prepping','rendering'].includes(it.status)?`<div class="m kecil">⟳ ${esc(langkah(it.step))}</div>`:''}${it.error?`<div class="err kecil">${esc(it.error)}</div>`:''}
+    ${(gagal[it.tag]||0)>=2&&['prepped','needs_split'].includes(it.status)?`<div class="err kecil">${esc(t('Claude gagal menyelesaikan video ini dua kali. Log di PC:'))} ~/.cndub/queue/logs/${esc(it.tag)}.claude.log</div>`:''}
+    <div class="row" style="margin-top:8px">${(gagal[it.tag]||0)>=2?`<button class="sm p" data-op="claude" data-tag="${esc(it.tag)}">${esc(t('Coba Claude lagi'))}</button>`:''}${it.status==='done'?`<button class="sm p" data-hasil="${esc(it.tag)}">${esc(t('Lihat hasil'))}</button>`:''}${it.status==='error'?`<button class="sm" data-op="retry" data-tag="${esc(it.tag)}">${esc(t('Ulangi'))}</button>`:''}
+    <button class="sm" data-op="remove" data-tag="${esc(it.tag)}">${esc(t('Hapus dari antrean'))}</button><span class="m kecil" style="margin-left:auto">${esc(it.updated||'')}</span></div></div>`}).join('')
+   :`<div class="card kosong"><div class="bulat">${ic('list')}</div><b>${esc(t('Antrean kosong'))}</b>${esc(t('Tambahkan video di halaman Buat dubbing.'))}</div>`;
+  $('isi').querySelectorAll('[data-op]').forEach(b=>b.addEventListener('click',async()=>{if(b.dataset.op==='remove'&&!confirm(t('Hapus video ini dari antrean? Berkas hasil tidak ikut terhapus.')))return;
+   b.disabled=true;try{await dubApi('/aksi',{op:b.dataset.op,tag:b.dataset.tag||''})}catch(e){alert(e.message)}draw()}));
+  $('isi').querySelectorAll('[data-hasil]').forEach(b=>b.addEventListener('click',()=>{DUBTAG=b.dataset.hasil;buka('dub_hasil')}))};
+ $('isi').innerHTML=`<h2>${t('Antrean')}</h2><p class="lead">${t('Diperbarui otomatis setiap 5 detik.')}</p><div class="row" style="margin-bottom:14px">${pcPilih(pcs)}</div><div class="card row" id="qHead"></div><div id="qIsi"></div>`;
+ ikatPc(hDubAntrean);await draw();TIMER=setInterval(()=>draw().catch(()=>{}),5000)}
+let DUBTAG='';
+async function hDubHasil(){const pcs=await dubPcs();let d;
+ $('isi').innerHTML=`<h2>${t('Hasil')}</h2><p class="lead">${t('Video jadi, subtitle, draf CapCut, judul dan prompt thumbnail.')}</p><div class="row" style="margin-bottom:14px">${pcPilih(pcs)}</div><div id="hIsi"></div>`;ikatPc(hDubHasil);
+ try{d=await dubApi('/status')}catch(e){$('hIsi').innerHTML=`<div class="card kosong"><div class="bulat">${ic('monitor')}</div><b>${esc(t('PC ini belum tersambung'))}</b>${esc(e.message)}</div>`;return}
+ const done=d.items.filter(it=>it.status==='done').reverse();
+ if(!done.length){$('hIsi').innerHTML=`<div class="card kosong"><div class="bulat">${ic('play')}</div><b>${esc(t('Belum ada hasil'))}</b>${esc(t('Video yang selesai diproses akan muncul di sini.'))}</div>`;return}
+ if(!done.some(it=>it.tag===DUBTAG))DUBTAG=done[0].tag;
+ $('hIsi').innerHTML=`<div class="hasil"><div class="card daftarHasil">${done.map(it=>`<button class="${it.tag===DUBTAG?'on':''}" data-tag="${esc(it.tag)}"><b>${esc(it.tag)}</b><span class="m kecil">${esc(it.updated||'')}</span></button>`).join('')}</div><div id="hDetail"><div class="m">${t('Sedang memuat…')}</div></div></div>`;
+ $('hIsi').querySelectorAll('[data-tag]').forEach(b=>b.addEventListener('click',()=>{DUBTAG=b.dataset.tag;hDubHasil()}));
+ const h=await dubApi('/hasil?tag='+encodeURIComponent(DUBTAG));const mp4=h.berkas.filter(f=>/\.mp4$/i.test(f.nama));
+ const blok=(j,x)=>x?`<div class="card"><h3>${esc(t(j))}</h3><div class="txt">${esc(x)}</div></div>`:'';
+ $('hDetail').innerHTML=`${mp4.length?`<div class="card"><video class="pemutar" controls preload="metadata" src="${berkasUrl(h.tag,mp4[0].nama)}"></video>
+   ${mp4.length>1?`<div class="row" style="margin-top:8px">${mp4.map((f,i)=>`<button class="sm ${i?'':'on'}" data-mp4="${esc(f.nama)}">${esc(f.nama.replace(/_한국어더빙\.mp4$/,''))}</button>`).join('')}</div>`:''}</div>`:''}
+  <div class="card"><h3>${t('Berkas')}</h3><table><tbody>${h.berkas.map(f=>`<tr><td>${esc(f.nama)}</td><td class="m kecil">${f.kb.toLocaleString()} KB</td><td><a href="${berkasUrl(h.tag,f.nama)}" download="${esc(f.nama)}">${t('Unduh')}</a></td></tr>`).join('')}</tbody></table>
+   <div class="m kecil" style="margin-top:8px">${t('Folder di PC')}: ${esc(h.folder)}</div>${h.capcut.length?`<div style="margin-top:8px"><span class="m kecil">${t('Draf CapCut (buka di CapCut PC itu)')}:</span> ${h.capcut.map(c=>`<span class="b ac">${esc(c)}</span>`).join(' ')}</div>`:''}</div>
+  ${blok('Laporan Claude (baris tidak yakin, peran baru)',h.laporan)}${blok('Judul dan teks thumbnail (KO · 中文 · ID)',h.judul)}${blok('Prompt thumbnail',h.prompt)}${blok('Hasil QC',h.qc)}`;
+ $('hDetail').querySelectorAll('[data-mp4]').forEach(b=>b.addEventListener('click',()=>{$('hDetail').querySelectorAll('[data-mp4]').forEach(x=>x.classList.toggle('on',x===b));$('hDetail').querySelector('video').src=berkasUrl(h.tag,b.dataset.mp4)}))}
+async function hDubSeri(){const pcs=await dubPcs();
+ $('isi').innerHTML=`<h2>${t('Seri')}</h2><p class="lead">${t('Nama tokoh dan suara yang dipakai tetap di setiap episode. Diatur otomatis oleh Claude.')}</p><div class="row" style="margin-bottom:14px">${pcPilih(pcs)}</div><div id="sIsi"></div>`;ikatPc(hDubSeri);
+ let d;try{d=await dubApi('/seri')}catch(e){$('sIsi').innerHTML=`<div class="card err">${esc(e.message)}</div>`;return}
+ $('sIsi').innerHTML=d.seri.length?d.seri.map(s=>`<div class="card"><div class="row" style="justify-content:space-between"><div><b style="font-size:16px">${esc(s.seri)}</b><div class="m kecil">${esc(s.judul)} · ${esc(s.proyek)}</div></div>
+  <span class="b ${s.thumbnail?'ok':'wr'}">${esc(t(s.thumbnail?'Thumbnail ada':'Thumbnail belum ada'))}</span></div>
+  <table style="margin-top:8px"><thead><tr><th>${t('Peran')}</th><th>${t('Suara')}</th><th>${t('Ciri')}</th></tr></thead><tbody>${Object.entries(s.cast||{}).map(([r,c])=>`<tr><td><b>${esc(r)}</b></td><td>${esc(c.voice)}</td><td class="m kecil">${esc(c.look)}</td></tr>`).join('')}</tbody></table></div>`).join('')
+  :`<div class="card kosong"><div class="bulat">${ic('layers')}</div><b>${esc(t('Belum ada seri'))}</b>${esc(t('Seri dibuat otomatis saat video pertama diterjemahkan.'))}</div>`}
+async function hDubPc(){const pcs=await dubPcs();
+ $('isi').innerHTML=`<h2>${t('Kesiapan PC')}</h2><p class="lead">${t('Semua PC yang bisa menjalankan Dubbing. Yang tersambung diperiksa langsung.')}</p><div class="grid" id="pIsi">${pcs.map(p=>`<div class="card" id="pc_${p.id}"><div class="row" style="justify-content:space-between"><b>${esc(p.label)}</b>
+  <span class="b ${p.tersambung?'ok':''}">${esc(t(p.tersambung?'Tersambung':'Belum tersambung'))}</span></div><div class="m kecil">${p.versi?esc(p.versi)+' · ':''}${esc(t('aktif'))} ${lalu(p.terlihat)}</div><div class="cek m kecil">${p.tersambung?t('Sedang memeriksa…'):t('Nyalakan MULAI_PANEL_DUBBING.vbs di PC ini.')}</div></div>`).join('')}</div>`;
+ for(const p of pcs.filter(p=>p.tersambung)){try{const k=await api('/api/dub/'+p.id+'/kesiapan');if(HAL!=='dub_pc')return;
+   $('pc_'+p.id).querySelector('.cek').innerHTML=`<ul class="cekList">${k.cek.map(c=>`<li class="${c.ok?'ok':'err'}"><span>${c.ok?'✓':'✗'}</span><b>${esc(t(c.nama))}</b><span class="m">${esc(c.ket)}</span></li>`).join('')}</ul>`}
+  catch(e){$('pc_'+p.id).querySelector('.cek').innerHTML=`<span class="err">${esc(e.message)}</span>`}}}
 async function hSegera(){const p=HALAMAN().find(([x])=>x===HAL)||['','','spark'];
  $('isi').innerHTML=`<div class="card kosong"><div class="bulat">${ic(p[2]||'spark')}</div><b>${esc(t(p[1]))}</b>${esc(t('Halaman ini sedang dibuat dan segera hadir.'))}</div>`}
 window.addEventListener('message',e=>{if(e.origin!==location.origin||!e.data)return;
