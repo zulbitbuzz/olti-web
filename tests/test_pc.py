@@ -17,6 +17,7 @@ except ImportError: web_relay = None
 TOKEN = 'T0KEN-of-this-pc-123456789'
 
 class FakeApp(BaseHTTPRequestHandler):
+    pages = 0
     """Like app_server.py: the page carries the token; API calls need it."""
     def log_message(self, *a): pass
     def send(self, code, data, ctype='application/json; charset=utf-8'):
@@ -25,10 +26,11 @@ class FakeApp(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path); q = {k: v[0] for k, v in parse_qs(u.query).items()}
         if u.path == '/ping': return self.send(200, {'ok': True})
-        if u.path == '/': return self.send(200, f'<!doctype html><html><head><title>x</title></head><body><script>const TOKEN=\'{TOKEN}\';</script><img src="/api/gambar?t=WEB&path=a"></body></html>'.encode(), 'text/html; charset=utf-8')
+        if u.path == '/': FakeApp.pages += 1; return self.send(200, f'<!doctype html><html><head><title>x</title></head><body><script>const TOKEN=\'{TOKEN}\';</script><img src="/api/gambar?t=WEB&path=a"></body></html>'.encode(), 'text/html; charset=utf-8')
         if u.path == '/api/gambar': return self.send(200 if q.get('t') == TOKEN else 403, b'\x89PNG-image', 'image/png')
         if self.headers.get('X-OLTI-Token') != TOKEN: return self.send(403, {'error': 'Tidak diizinkan'})
         if u.path == '/api/status': return self.send(200, {'ok': True, 'dari': 'pc', 'q': q})
+        if u.path == '/api/besar': return self.send(200, {'ok': True, 'isi': 'naskah ' * 20000})
         if u.path == '/api/video':   # like app_server.send_video: parts of a file
             data = bytes(range(256)) * 40; a, _, b = (self.headers.get('Range') or 'bytes=0-').split('=')[1].partition('-')
             a = int(a); b = min(int(b) if b else len(data) - 1, a + 4095)
@@ -125,6 +127,22 @@ class PcAppTests(unittest.TestCase):
         finally: S.OWN = old
         self.assertTrue(self.app.relay.on_pc('EDITOR_1', '192.0.2.50') is False)
         self.app.relay.ips['EDITOR_2'] = {'192.0.2.50'}; self.assertTrue(self.app.relay.on_pc('EDITOR_2', '192.0.2.50'))
+
+    def test_faster_through_the_website(self):
+        # 2026-10-13 (the user: the website sometimes felt slower than the app): big answers packed by the PC and gzipped to
+        # the browser, an editor PC's app page kept per version, result stills kept by the browser
+        import gzip
+        ava = self.login('ava')
+        r = urllib.request.Request(f'http://127.0.0.1:{self.port}/pc/EDITOR_1/api/besar', headers={'Cookie': ava, 'Accept-Encoding': 'gzip'})
+        with urllib.request.urlopen(r, timeout=30) as x:
+            self.assertEqual(x.headers['Content-Encoding'], 'gzip'); raw = x.read()
+        self.assertLess(len(raw), 20000); self.assertEqual(json.loads(gzip.decompress(raw))['isi'], 'naskah ' * 20000)
+        self.assertEqual(self.req('/pc/EDITOR_1/api/besar', cookie=ava)[1]['isi'][:7], 'naskah ')     # without gzip: plain
+        n = FakeApp.pages; self.req('/pc/EDITOR_1/', cookie=ava, raw=True); self.req('/pc/EDITOR_1/', cookie=ava, raw=True)
+        self.assertLessEqual(FakeApp.pages - n, 1)                                                      # asked from the PC at most once
+        code, _, h = self.req('/pc/EDITOR_1/api/gambar?t=WEB&path=a', cookie=ava, raw=True)
+        self.assertEqual((code, h['Cache-Control']), (200, 'private, max-age=86400'))
+        self.assertEqual(web_relay.WORKERS, 16)
 
     def test_only_real_pcs_connect(self):
         bad = urllib.request.Request(f'http://127.0.0.1:{self.port}/pc-relay/ambil', data=b'{}', method='POST',

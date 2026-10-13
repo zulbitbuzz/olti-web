@@ -9,7 +9,7 @@ headers, request bodies limited to 1 MB, tokens never written to the log.
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
-import json, mimetypes, re, sys, time, traceback
+import gzip, json, mimetypes, re, sys, time, traceback
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from oltiweb import config, auth as auth_mod, olti as olti_mod, api as api_mod, relay as relay_mod
@@ -51,6 +51,7 @@ class App:
         self.olti = olti or olti_mod.Olti(cfg['olti_server'], cfg['olti_folder_admin'])
         self.api = api_mod.Api(self.olti)
         self.relay = relay_mod.Relay(self.olti.key, list(api_mod.EDITOR_LABEL))
+        self.pages = {}   # (editor, OLTI version) -> that PC's app page (it only changes with the version)
         # Dubbing CN→KO (2026-10-12): each PC's Dubbing panel (skill bitbuzz-cn-dubbing, cd_panel.py) asks on its own channel
         # with the same editor key; kept apart from the OLTI app relay so the two never mix.
         self.dub = relay_mod.Relay(self.olti.key, list(api_mod.EDITOR_LABEL))
@@ -108,7 +109,8 @@ def make_handler(app):
 
         # ----- helpers -----
         def headers_common(self, kind):
-            self.send_header('X-Content-Type-Options', 'nosniff'); self.send_header('X-Frame-Options', 'SAMEORIGIN' if kind == 'pc' else 'DENY')
+            self.send_header('X-Content-Type-Options', 'nosniff')
+            if kind != 'pcfile': self.send_header('X-Frame-Options', 'SAMEORIGIN' if kind == 'pc' else 'DENY')
             self.send_header('Referrer-Policy', 'same-origin')
             if kind == 'pc':   # a PC's own app page (inline scripts of the app), shown only inside this website
                 self.send_header('Content-Security-Policy', "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'")
@@ -116,10 +118,19 @@ def make_handler(app):
                 self.send_header('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
             if app.cfg.get('https_saja'): self.send_header('Strict-Transport-Security', 'max-age=31536000')
             if kind in ('api', 'pc'): self.send_header('Cache-Control', 'no-store')
+            if kind == 'pcfile': self.send_header('X-Frame-Options', 'SAMEORIGIN')
+
+        def packed(self, data, ctype, code=200):
+            """2026-10-13 (the website felt slower than the app): text answers over 1 KB go gzipped when the browser accepts it
+            (Kandidat 554 KB -> about a tenth). Never video/images or partial answers."""
+            if code != 206 and len(data) > 1024 and 'gzip' in (self.headers.get('Accept-Encoding') or '') and any(k in ctype for k in ('json', 'text', 'html', 'javascript', 'css')):
+                return gzip.compress(data, 5), True
+            return data, False
 
         def send_json(self, code, value, cookie=None):
-            data = json.dumps(value, ensure_ascii=False).encode('utf-8')
+            data, z = self.packed(json.dumps(value, ensure_ascii=False).encode('utf-8'), 'json')
             self.send_response(code); self.send_header('Content-Type', 'application/json; charset=utf-8'); self.send_header('Content-Length', str(len(data)))
+            if z: self.send_header('Content-Encoding', 'gzip'); self.send_header('Vary', 'Accept-Encoding')
             if cookie is not None: self.send_header('Set-Cookie', cookie)
             self.headers_common('api'); self.end_headers(); self.wfile.write(data)
 
@@ -143,10 +154,13 @@ def make_handler(app):
         def address(self): return self.client_address[0]
         def safe_path(self): return re_token.sub('/undangan/…', urlparse(self.path).path)
 
-        def send_raw(self, code, ctype, data, kind='pc', extra=None):
+        def send_raw(self, code, ctype, data, kind='pc', extra=None, cache=None):
+            data, z = self.packed(data, ctype, code)
             self.send_response(code); self.send_header('Content-Type', ctype); self.send_header('Content-Length', str(len(data)))
+            if z: self.send_header('Content-Encoding', 'gzip'); self.send_header('Vary', 'Accept-Encoding')
             for k, v in (extra or {}).items(): self.send_header(k, v)
-            self.headers_common(kind); self.end_headers(); self.wfile.write(data)
+            if cache: self.send_header('Cache-Control', cache)
+            self.headers_common(kind if not cache else 'pcfile'); self.end_headers(); self.wfile.write(data)
 
         def raw_body(self, limit=MAX_BODY):
             n = int(self.headers.get('Content-Length') or 0)
@@ -166,12 +180,21 @@ def make_handler(app):
             why = pc_refused(method, rest, body, lokal)
             if why: return self.send_json(403, {'ok': False, 'error': why})
             query = '&'.join(x for x in u.query.split('&') if x and not x.startswith('t=')) if rest == '/api/gambar' else u.query
+            ver = app.relay.version.get(editor) or ''
+            keep = rest == '/' and ver and not ver.endswith('admin')   # the admin copy changes without a new number: never kept
+            if keep and app.relay.online(editor):   # an editor PC's app page changes only with its version: kept here
+                page = app.pages.get((editor, ver))
+                if page: return self.send_raw(200, 'text/html; charset=utf-8', pc_page(page, editor, lokal))
             try: a = app.relay.request(editor, method, rest, query, body, timeout=180, range_=self.headers.get('Range') if rest == '/api/video' else None, lokal=lokal)
             except relay_mod.Offline as e:
                 if rest == '/': return self.send_raw(503, 'text/html; charset=utf-8', OFFLINE_PAGE.replace(b'__PESAN__', str(e).encode('utf-8')))
                 return self.send_json(503, {'ok': False, 'error': str(e)})
             data, ctype = a['body'], a['ctype']
-            if rest == '/' and a['status'] == 200: data = pc_page(data, editor, lokal); ctype = 'text/html; charset=utf-8'
+            if rest == '/' and a['status'] == 200:
+                if keep: app.pages[(editor, ver)] = data
+                data = pc_page(data, editor, lokal); ctype = 'text/html; charset=utf-8'
+            if rest == '/api/gambar' and a['status'] == 200:   # a result still does not change: the browser keeps it a day
+                return self.send_raw(200, ctype, data, cache='private, max-age=86400')
             if method == 'POST': log(f'pc {editor} {rest} oleh {p["user"]} -> {a["status"]}')
             return self.send_raw(a['status'], ctype, data, extra=a.get('headers'))
 
@@ -181,7 +204,7 @@ def make_handler(app):
             if not app.relay.check_pc(editor, self.headers.get('X-OLTI-Key') or ''): return self.send_json(403, {'ok': False, 'error': 'PC tidak dikenal'})
             b = json.loads((self.raw_body(MAX_ANSWER) or b'{}').decode('utf-8'))
             if path == '/pc-relay/ambil': return self.send_json(200, {'ok': True, 'permintaan': app.relay.take(editor, b.get('versi'), b.get('tunggu') or 25, b.get('ip'))})
-            if path == '/pc-relay/jawab': return self.send_json(200, {'ok': app.relay.answer(editor, b.get('id'), b.get('status'), b.get('ctype'), b.get('body'), b.get('headers'))})
+            if path == '/pc-relay/jawab': return self.send_json(200, {'ok': app.relay.answer(editor, b.get('id'), b.get('status'), b.get('ctype'), b.get('body'), b.get('headers'), b.get('z'))})
             return self.send_json(404, {'ok': False, 'error': 'Tidak ada'})
 
         def dub(self, method):

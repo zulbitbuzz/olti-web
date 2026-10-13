@@ -6,7 +6,7 @@ own local app server, and the answer comes back (/pc-relay/jawab). Nothing ever 
 working when the website moves to another PC, a VPS or a domain. PCs prove who they are with their editor key
 (HMAC of the OLTI master key); the key is compared in constant time and never logged.
 """
-import base64, hmac, threading, time, uuid
+import base64, hmac, threading, time, uuid, zlib
 
 ONLINE_S = 45          # a PC that asked within this time counts as connected
 MAX_TAKE = 8
@@ -43,12 +43,15 @@ class Relay:
             self.seen[editor] = self.now()
             return out
 
-    def answer(self, editor, rid, status, ctype, body_b64, headers=None):
+    def answer(self, editor, rid, status, ctype, body_b64, headers=None, z=False):
         with self.cv:
             w = self.waiting.get(rid)
             if not w or w['editor'] != editor: return False   # a PC can only answer its own requests
             try: data = base64.b64decode(body_b64 or '')
             except ValueError: data = b''
+            if z:   # OLTI v4.3+ packs big text answers
+                try: data = zlib.decompress(data)
+                except zlib.error: data = b''
             extra = {k: str(v)[:100] for k, v in (headers or {}).items() if k in ('Content-Range', 'Accept-Ranges')} if isinstance(headers, dict) else {}
             w['answer'] = {'status': int(status or 502), 'ctype': str(ctype or 'application/octet-stream')[:100], 'body': data, 'headers': extra}
             w['done'].set(); return True
