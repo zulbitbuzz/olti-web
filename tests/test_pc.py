@@ -50,7 +50,7 @@ class PcAppTests(unittest.TestCase):
         cls.auth = A.Auth(cls.d)
         for u in ('admin', 'ava', 'boss', 'gista'): cls.auth.accept(cls.auth.invite(u), 'password ' + u, 'id_' + u)
         cls.olti = O.Olti('http://x', master='m' * 64, opener=lambda b, t: {'ok': True})
-        app = S.App({'nama_situs': 'T', 'alamat_publik': '', 'https_saja': False}, auth=cls.auth, olti=cls.olti)
+        app = cls.app = S.App({'nama_situs': 'T', 'alamat_publik': '', 'https_saja': False}, auth=cls.auth, olti=cls.olti)
         cls.web = ThreadingHTTPServer(('127.0.0.1', 0), S.make_handler(app)); cls.port = cls.web.server_address[1]
         cls.pcapp = ThreadingHTTPServer(('127.0.0.1', 0), FakeApp)
         for s in (cls.web, cls.pcapp): threading.Thread(target=s.serve_forever, daemon=True).start()
@@ -78,6 +78,7 @@ class PcAppTests(unittest.TestCase):
         return h.get('Set-Cookie').split(';')[0]
 
     def test_pc_app_through_the_website(self):
+        S.OWN = set()   # the test browser counts as another computer (the same-PC case is tested below)
         ava, gista, boss, admin = (self.login(u) for u in ('ava', 'gista', 'boss', 'admin'))
         self.assertEqual(self.req('/pc/EDITOR_1/api/status')[0], 401)                       # not signed in
         code, page, h = self.req('/pc/EDITOR_1/', cookie=ava, raw=True); self.assertEqual(code, 200)
@@ -105,6 +106,26 @@ class PcAppTests(unittest.TestCase):
         code, d, _ = self.req('/api/pc', cookie=boss); self.assertEqual(len(d['pc']), 6); self.assertFalse(any(p['boleh_ubah'] for p in d['pc']))
         self.assertEqual(self.req('/pc/EDITOR_9/', cookie=admin)[0], 404)
 
+    def test_buttons_work_when_the_browser_is_on_that_pc(self):
+        # 2026-10-13 (Ava, on her own PC: 'Buka folder proyek' was refused): the browser on that PC itself may open things there
+        ava = self.login('ava')
+        for _ in range(50):
+            if self.app.relay.ips.get('EDITOR_1') is not None: break
+            time.sleep(0.1)
+        old = S.OWN
+        try:
+            S.OWN = set(self.app.relay.ips['EDITOR_1']) or {'192.0.2.7'}
+            if not self.app.relay.ips['EDITOR_1']: self.app.relay.ips['EDITOR_1'] = {'192.0.2.7'}
+            code, d, _ = self.req('/pc/EDITOR_1/api/open', {'path': 'C:/x'}, cookie=ava); self.assertEqual((code, d['jalur']), (200, '/api/open'))
+            self.assertIn(b'data-lokal="1"', self.req('/pc/EDITOR_1/', cookie=ava, raw=True)[1])
+            self.assertEqual(self.req('/pc/EDITOR_1/api/agent', {'op': 'stop'}, cookie=ava)[0], 403)   # never: stopping the agent
+            S.OWN = {'198.51.100.9'}                                                                       # another computer
+            self.assertEqual(self.req('/pc/EDITOR_1/api/open', {'path': 'C:/x'}, cookie=ava)[0], 403)
+            self.assertIn(b'data-lokal="0"', self.req('/pc/EDITOR_1/', cookie=ava, raw=True)[1])
+        finally: S.OWN = old
+        self.assertTrue(self.app.relay.on_pc('EDITOR_1', '192.0.2.50') is False)
+        self.app.relay.ips['EDITOR_2'] = {'192.0.2.50'}; self.assertTrue(self.app.relay.on_pc('EDITOR_2', '192.0.2.50'))
+
     def test_only_real_pcs_connect(self):
         bad = urllib.request.Request(f'http://127.0.0.1:{self.port}/pc-relay/ambil', data=b'{}', method='POST',
                                      headers={'X-OLTI': '1', 'X-OLTI-Editor': 'EDITOR_2', 'X-OLTI-Key': self.olti.key('EDITOR_1')})
@@ -115,6 +136,8 @@ class PcAppTests(unittest.TestCase):
 
     def test_relay_rules_on_the_pc(self):
         self.assertTrue(web_relay.refused('POST', '/api/capcut', {}))
+        self.assertIsNone(web_relay.refused('POST', '/api/capcut', {}, lokal=True))        # the browser is on this PC
+        self.assertTrue(web_relay.refused('POST', '/api/agent', {}, lokal=True))           # never from the website
         self.assertTrue(web_relay.refused('POST', '/api/update', {'op': 'kembali'}))
         self.assertIsNone(web_relay.refused('POST', '/api/update', {'op': 'terbit'}))
         self.assertIsNone(web_relay.refused('GET', '/api/hasil', None))

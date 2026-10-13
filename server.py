@@ -22,7 +22,18 @@ LOGS = ROOT / 'logs'
 COOKIE = 'olti_sesi'
 MAX_BODY = 1024 * 1024
 MAX_ANSWER = 25 * 1024 * 1024   # a PC's answer (pages, still images)
-MAX_PART = 9 * 1024 * 1024      # one 8 MB part of a video uploaded to a PC (/api/unggah-bagian)
+MAX_PART = 9 * 1024 * 1024      # one 8 MB part of a file uploaded to a PC (/api/unggah-bagian, /api/unggah-bahan)
+PART_PATHS = ('/api/unggah-bagian', '/api/unggah-bahan')
+# 2026-10-13 (Ava used the website on her own PC; 'Buka folder proyek' was refused): when the browser runs on that PC
+# itself, what opens on its screen works like in the app window. Never from another computer.
+AT_THIS_PC = {'/api/open', '/api/putar', '/api/capcut', '/api/typecast', '/api/hubungkan', '/api/shortcut'}
+
+def own_addresses():
+    """This website computer's IPv4 addresses (a browser on it connects as 127.0.0.1)."""
+    import socket
+    try: return {i for i in socket.gethostbyname_ex(socket.gethostname())[2] if not i.startswith('127.')}
+    except OSError: return set()
+OWN = own_addresses()
 PC_RE = re.compile(r'^/pc/(MANAGER|EDITOR_[1-5])(/.*)?$')
 DUB_RE = re.compile(r'^/api/dub/(MANAGER|EDITOR_[1-5])(/[a-z]+)$')
 DUB_OFFLINE = 'Panel Dubbing di PC ini belum tersambung (PC mati, atau MULAI_PANEL_DUBBING belum dinyalakan).'
@@ -73,19 +84,20 @@ def pc_allowed(person, editor, method):
     if person['peran'] == 'boss': return method == 'GET'
     return person['editor'] == editor
 
-def pc_refused(method, path, body):
-    if method == 'POST' and path in LOCAL_ONLY: return 'Ini hanya bisa dilakukan langsung di PC editor itu.'
+def pc_refused(method, path, body, lokal=False):
+    """lokal: the browser runs on that PC (then what opens on its own screen is allowed)."""
+    if method == 'POST' and path in LOCAL_ONLY and not (lokal and path in AT_THIS_PC): return 'Ini hanya bisa dilakukan langsung di PC editor itu (buka website di PC itu sendiri).'
     try: op = json.loads(body.decode('utf-8') or '{}').get('op') if method == 'POST' and body else None
     except (ValueError, AttributeError): op = None
-    if path == '/api/update' and op in ('pasang', 'kembali'): return 'Update dipasang di PC itu sendiri (atau otomatis).'
-    if path == '/api/akun' and op in ('login', 'keluar'): return 'Login/keluar akun Claude hanya di PC itu sendiri.'
+    if path == '/api/update' and op in ('pasang', 'kembali') and not lokal: return 'Update dipasang di PC itu sendiri (atau otomatis).'
+    if path == '/api/akun' and op in ('login', 'keluar') and not lokal: return 'Login/keluar akun Claude hanya di PC itu sendiri.'
     if not (path.startswith('/api/') or path == '/'): return 'Alamat tidak dikenal.'
     return None
 
-def pc_page(html, editor):
+def pc_page(html, editor, lokal=False):
     """That PC's own app page, adjusted to run inside the website: its calls go to /pc/<editor>/api/... (pc_shim.js)."""
     s = html.decode('utf-8', 'replace')
-    s = s.replace('<head>', f'<head><script src="/static/pc_shim.js" data-pc="{editor}"></script>', 1)
+    s = s.replace('<head>', f'<head><script src="/static/pc_shim.js" data-pc="{editor}" data-lokal="{1 if lokal else 0}"></script>', 1)
     s = s.replace('"/api/gambar', f'"/pc/{editor}/api/gambar')
     return s.encode('utf-8')
 
@@ -148,17 +160,18 @@ def make_handler(app):
             if not p: return self.send_json(401, {'ok': False, 'error': 'Silakan masuk dulu.'})
             if not pc_allowed(p, editor, method):
                 return self.send_json(403, {'ok': False, 'error': 'Boss hanya bisa melihat.' if p['peran'] == 'boss' else 'Tidak boleh membuka PC ini.'})
-            body = self.raw_body(MAX_PART if rest == '/api/unggah-bagian' else MAX_BODY) if method == 'POST' else b''
+            body = self.raw_body(MAX_PART if rest in PART_PATHS else MAX_BODY) if method == 'POST' else b''
             if rest == '/index.html': rest = '/'
-            why = pc_refused(method, rest, body)
+            lokal = app.relay.on_pc(editor, self.address(), OWN)
+            why = pc_refused(method, rest, body, lokal)
             if why: return self.send_json(403, {'ok': False, 'error': why})
             query = '&'.join(x for x in u.query.split('&') if x and not x.startswith('t=')) if rest == '/api/gambar' else u.query
-            try: a = app.relay.request(editor, method, rest, query, body, timeout=180, range_=self.headers.get('Range') if rest == '/api/video' else None)
+            try: a = app.relay.request(editor, method, rest, query, body, timeout=180, range_=self.headers.get('Range') if rest == '/api/video' else None, lokal=lokal)
             except relay_mod.Offline as e:
                 if rest == '/': return self.send_raw(503, 'text/html; charset=utf-8', OFFLINE_PAGE.replace(b'__PESAN__', str(e).encode('utf-8')))
                 return self.send_json(503, {'ok': False, 'error': str(e)})
             data, ctype = a['body'], a['ctype']
-            if rest == '/' and a['status'] == 200: data = pc_page(data, editor); ctype = 'text/html; charset=utf-8'
+            if rest == '/' and a['status'] == 200: data = pc_page(data, editor, lokal); ctype = 'text/html; charset=utf-8'
             if method == 'POST': log(f'pc {editor} {rest} oleh {p["user"]} -> {a["status"]}')
             return self.send_raw(a['status'], ctype, data, extra=a.get('headers'))
 
@@ -167,7 +180,7 @@ def make_handler(app):
             editor = self.headers.get('X-OLTI-Editor') or ''
             if not app.relay.check_pc(editor, self.headers.get('X-OLTI-Key') or ''): return self.send_json(403, {'ok': False, 'error': 'PC tidak dikenal'})
             b = json.loads((self.raw_body(MAX_ANSWER) or b'{}').decode('utf-8'))
-            if path == '/pc-relay/ambil': return self.send_json(200, {'ok': True, 'permintaan': app.relay.take(editor, b.get('versi'), b.get('tunggu') or 25)})
+            if path == '/pc-relay/ambil': return self.send_json(200, {'ok': True, 'permintaan': app.relay.take(editor, b.get('versi'), b.get('tunggu') or 25, b.get('ip'))})
             if path == '/pc-relay/jawab': return self.send_json(200, {'ok': app.relay.answer(editor, b.get('id'), b.get('status'), b.get('ctype'), b.get('body'), b.get('headers'))})
             return self.send_json(404, {'ok': False, 'error': 'Tidak ada'})
 

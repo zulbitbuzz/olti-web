@@ -21,18 +21,20 @@ class Relay:
         self.waiting = {}            # request id -> {'done': Event, 'answer': dict|None, 'editor': e}
         self.seen = {}               # editor -> last ask time
         self.version = {}            # editor -> OLTI version the PC reported
+        self.ips = {}                # editor -> the PC's own IPv4 addresses (OLTI v4.2+): a browser there is 'on that PC'
 
     # ----- the PC side -----
     def check_pc(self, editor, key):
         if editor not in self.editors or not key: return False
         return hmac.compare_digest(str(key), self.key_for(editor))
 
-    def take(self, editor, version, wait):
+    def take(self, editor, version, wait, ips=None):
         """A PC asks for work: returns waiting requests at once, else waits up to `wait` seconds."""
         end = self.now() + max(0.0, min(float(wait or 0), 30.0))
         with self.cv:
             self.seen[editor] = self.now()
             if version: self.version[editor] = str(version)[:20]
+            if isinstance(ips, list): self.ips[editor] = {str(i)[:45] for i in ips[:16]}
             while not self.queue[editor]:
                 left = end - self.now()
                 if left <= 0: break
@@ -57,13 +59,21 @@ class Relay:
     def state(self):
         return {e: {'tersambung': self.online(e), 'versi': self.version.get(e), 'terlihat': self.seen.get(e)} for e in sorted(self.editors)}
 
-    def request(self, editor, method, path, query='', body=b'', timeout=120, range_=None):
+    def on_pc(self, editor, address, own=()):
+        """The browser making this request runs on that PC itself (its address is one of the PC's own; a browser on the
+        website's own computer comes as 127.0.0.1 and counts by the website's addresses)."""
+        mine = self.ips.get(editor) or set()
+        if address in ('127.0.0.1', '::1', 'localhost'): return bool(mine & set(own))
+        return address in mine
+
+    def request(self, editor, method, path, query='', body=b'', timeout=120, range_=None, lokal=False):
         """Run one app request on that PC; returns {'status', 'ctype', 'body'}. Raises Offline."""
         if not self.online(editor): raise Offline('PC ini belum tersambung ke website (mati, OLTI tertutup, atau belum versi v4.0).')
         rid = uuid.uuid4().hex
         w = {'done': threading.Event(), 'answer': None, 'editor': editor}
         item = {'id': rid, 'method': method, 'path': path, 'query': query, 'body': base64.b64encode(body or b'').decode('ascii') if body else ''}
         if range_: item['range'] = str(range_)[:100]
+        if lokal: item['lokal'] = True
         with self.cv:
             self.waiting[rid] = w; self.queue[editor].append(item); self.cv.notify_all()
         try:
