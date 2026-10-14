@@ -4,7 +4,7 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from oltiweb import auth as A, olti as O, api as P
+from oltiweb import auth as A, olti as O, api as P, dub as D
 import server as S
 
 class FakeOlti:
@@ -58,6 +58,7 @@ class ServerTests(unittest.TestCase):
         cls.auth = A.Auth(cls.d)
         for u in ('admin', 'ava', 'boss'): cls.auth.accept(cls.auth.invite(u), 'password ' + u + ' panjang', 'id_' + u)
         app = S.App({'nama_situs': 'T', 'alamat_publik': '', 'https_saja': False}, auth=cls.auth, olti=O.Olti('http://x', master='m' * 64, opener=cls.fake))
+        app.seri = D.Seri(Path(cls.d) / 'dub_seri')                                       # never the real data/
         cls.app = app
         cls.srv = ThreadingHTTPServer(('127.0.0.1', 0), S.make_handler(app)); cls.port = cls.srv.server_address[1]
         threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
@@ -118,6 +119,47 @@ class ServerTests(unittest.TestCase):
         code, d, _ = self.req('/api/dub/EDITOR_2/status', cookie=ava); t.join()
         self.assertEqual(code, 200); self.assertEqual(d['items'], [])
         self.assertEqual(self.req('/api/dub/EDITOR_2/../status', cookie=ava)[0], 404)        # only plain action names
+    def test_dubbing_series_refusals_publish_news(self):   # web v1.1
+        ava = self.login('ava')
+        e2 = {'X-OLTI-Editor': 'EDITOR_2', 'X-OLTI-Key': self.app.olti.key('EDITOR_2')}
+        e4 = {'X-OLTI-Editor': 'EDITOR_4', 'X-OLTI-Key': self.app.olti.key('EDITOR_4')}
+        # shared series: the first PC adds, a second PC can only ADD (a different voice is a conflict, the stored one stays)
+        s1 = {'title': 'Seri A', 'names': {'王': '왕'}, 'cast': {'주인공': {'voice': 'Doyoon'}}}
+        code, d, _ = self.req('/dub-relay/seri-kirim', {'nama': 'Seri A', 'series': s1, 'prompt': '```p```'}, headers=e2)
+        self.assertEqual((code, d['versi'], d['konflik']), (200, 1, []))
+        s2 = {'title': 'lain', 'names': {'王': '임금', '李': '이'}, 'cast': {'주인공': {'voice': 'Wonwoo'}, '소녀': {'voice': 'Mongsil'}}}
+        code, d, _ = self.req('/dub-relay/seri-kirim', {'nama': 'Seri A', 'series': s2, 'prompt': 'lain'}, headers=e4)
+        self.assertEqual(d['versi'], 2); self.assertEqual(len(d['konflik']), 1)
+        g = self.req('/dub-relay/seri-ambil', {'nama': 'Seri A'}, headers=e4)[1]
+        self.assertEqual(g['series']['names'], {'王': '왕', '李': '이'}); self.assertEqual(g['series']['cast']['주인공']['voice'], 'Doyoon')
+        self.assertEqual(g['series']['title'], 'Seri A'); self.assertEqual(g['prompt'], '```p```')
+        self.assertEqual(self.req('/dub-relay/ambil', {'tunggu': 0}, headers=e4)[1]['seri'], {'Seri A': 2})
+        self.assertEqual(self.req('/dub-relay/seri-kirim', {'nama': '../x', 'series': s1}, headers=e2)[1]['konflik'], [])   # name made safe
+        self.assertFalse((Path(self.d) / 'x').exists())
+        code, d, _ = self.req('/api/dub/seri', cookie=ava); self.assertEqual(code, 200)
+        a = next(x for x in d['seri'] if x['seri'] == 'Seri A'); self.assertEqual((a['versi'], a['prompt'], len(a['konflik'])), (2, True, 1))
+        # a refused panel is remembered with the reason and shown on Kesiapan PC
+        self.assertEqual(self.req('/dub-relay/ambil', {'tunggu': 0}, headers={'X-OLTI-Editor': 'EDITOR_5', 'X-OLTI-Key': 'salah'})[1]['error'],
+                         'Ditolak website: kunci OLTI di PC itu tidak cocok')
+        self.req('/dub-relay/ambil', {'tunggu': 0}, headers={'X-OLTI-Editor': 'PC_ASING', 'X-OLTI-Key': 'x'})
+        d = self.req('/api/dub/pc', cookie=ava)[1]
+        self.assertEqual(next(p for p in d['pc'] if p['id'] == 'EDITOR_5')['ditolak']['alasan'], 'kunci OLTI di PC itu tidak cocok')
+        self.assertIn('PC_ASING', d['ditolak_lain']); self.assertFalse(d['telegram'])
+        # auto-publish: only the admin PC, only a newer version
+        import base64, io, zipfile
+        S.DUB_PAKET = Path(self.d) / 'dub_paket_auto'
+        def pk(v):
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, 'w') as z: z.writestr('bitbuzz-cn-dubbing/VERSION', v); z.writestr('bitbuzz-cn-dubbing/scripts/cd_panel.py', '#')
+            return base64.b64encode(buf.getvalue()).decode()
+        self.assertEqual(self.req('/dub-relay/terbit', {'versi': 'dub-1.3', 'paket': pk('dub-1.3')}, headers=e2)[0], 403)
+        mg = {'X-OLTI-Editor': 'MANAGER', 'X-OLTI-Key': self.app.olti.key('MANAGER')}
+        code, d, _ = self.req('/dub-relay/terbit', {'versi': 'dub-1.3', 'paket': pk('dub-1.3'), 'catatan': 'baru'}, headers=mg)
+        self.assertEqual((code, d['terbaru']['versi'], d['terbaru']['oleh']), (200, 'dub-1.3', 'otomatis'))
+        self.assertEqual(self.req('/dub-relay/terbit', {'versi': 'dub-1.2', 'paket': pk('dub-1.2')}, headers=mg)[0], 409)
+        self.assertEqual(self.req('/dub-relay/terbit', {'versi': 'dub-1.10', 'paket': pk('dub-1.10')}, headers=mg)[1]['terbaru']['versi'], 'dub-1.10')
+        # news: no paired Telegram chat → nothing sent, still ok
+        self.assertEqual(self.req('/dub-relay/kabar', {'status': 'selesai', 'tag': 't'}, headers=e2)[1], {'ok': True, 'telegram': False})
     def test_dubbing_skill_update(self):
         import base64, io, zipfile
         S.DUB_PAKET = Path(self.d) / 'dub_paket'                                            # never the real data/

@@ -12,10 +12,10 @@ from urllib.parse import urlparse, parse_qs
 import gzip, json, mimetypes, re, sys, time, traceback
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from oltiweb import config, auth as auth_mod, olti as olti_mod, api as api_mod, relay as relay_mod
+from oltiweb import config, auth as auth_mod, olti as olti_mod, api as api_mod, relay as relay_mod, dub as dub_mod
 
 ROOT = Path(__file__).resolve().parent
-VERSI = 'web v1.0'   # website version at the bottom of the menu (2026-10-12: the website is its own product → web v1.0; OLTI keeps v4.0)
+VERSI = 'web v1.1'   # website version at the bottom of the menu (web v1.0 2026-10-12; v1.1 2026-10-14: shared series, auto-publish, Telegram, refusals)
 DUB_PAKET = ROOT / 'data' / 'dub_paket'   # published Dubbing skill packages (data/ is never in Git)
 WEB = ROOT / 'web'
 LOGS = ROOT / 'logs'
@@ -55,11 +55,18 @@ class App:
         # Dubbing CN→KO (2026-10-12): each PC's Dubbing panel (skill bitbuzz-cn-dubbing, cd_panel.py) asks on its own channel
         # with the same editor key; kept apart from the OLTI app relay so the two never mix.
         self.dub = relay_mod.Relay(self.olti.key, list(api_mod.EDITOR_LABEL))
+        self.seri = dub_mod.Seri(ROOT / 'data' / 'dub_seri')            # one series book for every PC (2026-10-14)
+        self.tg = dub_mod.Telegram(cfg.get('olti_folder_admin'), log)    # the OLTI bot, for finished / failed dubbings
+        self.dub_tolak = {}   # refused Dubbing panels: id -> {waktu, ip, alasan} (shown on Kesiapan PC)
 
 def dub_terbaru():
     """The newest published Dubbing skill (versi, sha256, ukuran, catatan, waktu, dari) or None."""
     try: return json.loads((DUB_PAKET / 'terbaru.json').read_text(encoding='utf-8'))
     except (OSError, ValueError): return None
+
+def versi_angka(v):
+    try: return tuple(int(x) for x in str(v).split('-', 1)[1].split('.'))
+    except (IndexError, ValueError): return ()
 
 def dub_simpan(data, catatan, dari, who):
     """Store a skill package sent by a PC's panel: its VERSION file names the version. Keeps the last 3 packages."""
@@ -223,12 +230,39 @@ def make_handler(app):
         def dub_relay(self, path):
             """The Dubbing panels' side: /dub-relay/ambil and /dub-relay/jawab, same key rules as /pc-relay/."""
             editor = self.headers.get('X-OLTI-Editor') or ''
-            if not app.dub.check_pc(editor, self.headers.get('X-OLTI-Key') or ''): return self.send_json(403, {'ok': False, 'error': 'PC tidak dikenal'})
+            if not app.dub.check_pc(editor, self.headers.get('X-OLTI-Key') or ''):
+                # 2026-10-14 (Gista's PC could not connect and nobody saw why): remember and show the refusal, log it once per 10 min
+                why = 'ID PC tidak dikenal' if editor not in app.dub.editors else 'kunci OLTI di PC itu tidak cocok'
+                k = editor[:30] or '?'; old = app.dub_tolak.get(k) or {}
+                app.dub_tolak[k] = {'waktu': time.time(), 'ip': self.address(), 'alasan': why, 'dicatat': old.get('dicatat', 0)}
+                if time.time() - app.dub_tolak[k]['dicatat'] > 600:
+                    app.dub_tolak[k]['dicatat'] = time.time(); log(f'panel dubbing ditolak: {k} dari {self.address()} ({why})')
+                if len(app.dub_tolak) > 50: app.dub_tolak.pop(next(iter(app.dub_tolak)))
+                return self.send_json(403, {'ok': False, 'error': f'Ditolak website: {why}'})
+            app.dub_tolak.pop(editor, None)
             b = json.loads((self.raw_body(MAX_ANSWER) or b'{}').decode('utf-8'))
-            if path == '/dub-relay/ambil':   # also tells the panel which skill version is published (it updates itself when idle)
+            if path == '/dub-relay/ambil':   # also: the published skill version (panels update when idle) and the series versions
                 t = dub_terbaru()
                 return self.send_json(200, {'ok': True, 'permintaan': app.dub.take(editor, b.get('versi'), b.get('tunggu') or 25),
-                                            'skill': {k: t[k] for k in ('versi', 'sha256', 'ukuran')} if t else None})
+                                            'skill': {k: t[k] for k in ('versi', 'sha256', 'ukuran')} if t else None,
+                                            'seri': app.seri.versions()})
+            if path == '/dub-relay/seri-ambil': return self.send_json(200, dict(app.seri.get(b.get('nama')), ok=True))
+            if path == '/dub-relay/seri-kirim':
+                versi, konflik = app.seri.merge(b.get('nama'), b.get('series'), b.get('prompt'), editor)
+                if konflik: log(f'seri {str(b.get("nama"))[:60]}: konflik suara dari {editor}: {"; ".join(konflik)[:300]}')
+                return self.send_json(200, {'ok': True, 'versi': versi, 'konflik': konflik})
+            if path == '/dub-relay/terbit':   # 2026-10-14: the admin PC publishes its skill by itself when its VERSION goes up
+                if editor != 'MANAGER': return self.send_json(403, {'ok': False, 'error': 'Hanya PC admin yang boleh menerbitkan.'})
+                import base64
+                data = base64.b64decode(b.get('paket') or ''); t = dub_terbaru()
+                info = dub_simpan(data, b.get('catatan') or 'Diterbitkan otomatis dari PC admin.', editor, 'otomatis') if not t or versi_angka(b.get('versi')) > versi_angka(t.get('versi')) else None
+                if not info: return self.send_json(409, {'ok': False, 'error': 'Versi itu tidak lebih baru dari yang sudah terbit.', 'terbaru': t})
+                log(f'skill dubbing {info["versi"]} diterbitkan otomatis dari {editor}')
+                return self.send_json(200, {'ok': True, 'terbaru': info})
+            if path == '/dub-relay/kabar':   # a dubbing finished / failed on that PC -> Telegram (owner + that editor)
+                label = api_mod.EDITOR_LABEL.get(editor, editor)
+                text = f'Dubbing {str(b.get("status", ""))[:20]}: {str(b.get("tag", ""))[:80]} ({label})' + (f'\n{str(b.get("pesan"))[:500]}' if b.get('pesan') else '')
+                return self.send_json(200, {'ok': True, 'telegram': app.tg.send(editor, text)})
             if path == '/dub-relay/paket':   # the published skill package itself
                 t = dub_terbaru(); f = DUB_PAKET / f"{t['versi']}.zip" if t else None
                 if not f or not f.is_file(): return self.send_json(404, {'ok': False, 'error': 'Belum ada paket yang diterbitkan'})
@@ -280,8 +314,11 @@ def make_handler(app):
                     return self.send_json(200, {'ok': True, 'pc': pcs})
                 if path == '/api/dub/pc':   # every PC with its Dubbing panel state (no per-editor limits for Dubbing)
                     st = app.dub.state()
-                    return self.send_json(200, {'ok': True, 'terbaru': dub_terbaru(), 'admin': p['peran'] == 'admin',
-                                                'pc': [dict(st.get(e, {}), id=e, label=l) for e, l in api_mod.EDITOR_LABEL.items()]})
+                    tolak = {k: {x: v[x] for x in ('waktu', 'ip', 'alasan')} for k, v in list(app.dub_tolak.items()) if time.time() - v['waktu'] < 3600}
+                    return self.send_json(200, {'ok': True, 'terbaru': dub_terbaru(), 'admin': p['peran'] == 'admin', 'telegram': app.tg.ready(),
+                                                'ditolak_lain': {k: v for k, v in tolak.items() if k not in api_mod.EDITOR_LABEL},
+                                                'pc': [dict(st.get(e, {}), id=e, label=l, ditolak=tolak.get(e)) for e, l in api_mod.EDITOR_LABEL.items()]})
+                if path == '/api/dub/seri': return self.send_json(200, {'ok': True, 'seri': app.seri.overview()})
                 if path == '/api/pengguna':
                     if p['peran'] != 'admin': raise PermissionError('Hanya admin.')
                     return self.send_json(200, {'ok': True, 'pengguna': app.auth.overview()})

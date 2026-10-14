@@ -55,7 +55,11 @@ $('muat').addEventListener('click',()=>{if(SAYA)buka(HAL)});
 $('btnSegar').addEventListener('click',()=>location.reload());
 // ----- version + update log (like the OLTI app: shown once after a new version, again from the button) -----
 let VERSI='';
-const UPDATE_LOG=[['web v1.0','12 Okt 2026',['Website pertama bitbuzzproduction-local (web v1.0). Versi website terpisah dari OLTI (v4.0) dan skill Dubbing (dub-1.1).',
+const UPDATE_LOG=[['web v1.1','14 Okt 2026',['Seri disimpan di website untuk semua PC: tokoh yang sama memakai suara yang sama di PC mana pun (skill dub-1.3).',
+ 'Kesiapan PC menunjukkan PC yang ditolak website beserta alasannya, status Telegram, GPU dan versi Claude Code di tiap PC.',
+ 'PC admin menerbitkan update skill Dubbing sendiri saat nomor VERSION-nya naik.',
+ 'Kabar Telegram saat dubbing selesai atau gagal (setelah bot OLTI disambungkan).']],
+ ['web v1.0','12 Okt 2026',['Website pertama bitbuzzproduction-local (web v1.0). Versi website terpisah dari OLTI (v4.0) dan skill Dubbing (dub-1.1).',
  'Tampilan baru: terang dan bersih, kotak pilihan kategori di atas menu, beranda per kategori, mode gelap tetap ada.',
  'Kategori Dubbing CN→KO: unggah video atau tempel folder, pilih PC, lalu semua tahap berjalan sendiri (mesin PC + Claude otomatis + render + CapCut).',
  'Antrean dubbing tiap PC terlihat langsung (diperbarui 5 detik), hasil bisa diputar dan diunduh, beserta judul dan prompt thumbnail siap tempel (KO · 中文 · ID).',
@@ -228,11 +232,12 @@ async function hDubHasil(){const pcs=await dubPcs();let d;
  if($('hSalinPrompt'))$('hSalinPrompt').addEventListener('click',()=>salin(kode.trim(),$('hSalinPrompt')));
  if($('hSalinJudul'))$('hSalinJudul').addEventListener('click',()=>salin(h.judul,$('hSalinJudul')));
  $('hDetail').querySelectorAll('[data-mp4]').forEach(b=>b.addEventListener('click',()=>{$('hDetail').querySelectorAll('[data-mp4]').forEach(x=>x.classList.toggle('on',x===b));$('hDetail').querySelector('video').src=berkasUrl(h.tag,b.dataset.mp4)}))}
-async function hDubSeri(){const pcs=await dubPcs();
- $('isi').innerHTML=`<h2>${t('Seri')}</h2><p class="lead">${t('Nama tokoh dan suara yang dipakai tetap di setiap episode. Diatur otomatis oleh Claude.')}</p><div class="row" style="margin-bottom:14px">${pcPilih(pcs)}</div><div id="sIsi"></div>`;ikatPc(hDubSeri);
- let d;try{d=await dubApi('/seri')}catch(e){$('sIsi').innerHTML=`<div class="card err">${esc(e.message)}</div>`;return}
- $('sIsi').innerHTML=d.seri.length?d.seri.map(s=>`<div class="card"><div class="row" style="justify-content:space-between"><div><b style="font-size:16px">${esc(s.seri)}</b><div class="m kecil">${esc(s.judul)} · ${esc(s.proyek)}</div></div>
-  <span class="b ${s.thumbnail?'ok':'wr'}">${esc(t(s.thumbnail?'Thumbnail ada':'Thumbnail belum ada'))}</span></div>
+async function hDubSeri(){   // web v1.1: one series book on the website, shared by every PC
+ $('isi').innerHTML=`<h2>${t('Seri')}</h2><p class="lead">${t('Satu buku seri untuk semua PC: nama tokoh dan suaranya tetap sama di setiap episode dan di PC mana pun. Diisi otomatis oleh Claude.')}</p><div id="sIsi"></div>`;
+ let d;try{d=await api('/api/dub/seri')}catch(e){$('sIsi').innerHTML=`<div class="card err">${esc(e.message)}</div>`;return}
+ $('sIsi').innerHTML=d.seri.length?d.seri.map(s=>`<div class="card"><div class="row" style="justify-content:space-between"><div><b style="font-size:16px">${esc(s.seri)}</b><div class="m kecil">${esc(s.judul)} · ${esc(t('versi'))} ${s.versi} · ${esc(s.waktu)}${s.dari?' · '+esc(s.dari):''} · ${s.istilah} ${esc(t('istilah'))}</div></div>
+  <span class="b ${s.prompt?'ok':'wr'}">${esc(t(s.prompt?'Prompt thumbnail ada':'Prompt thumbnail belum ada'))}</span></div>
+  ${(s.konflik||[]).length?`<div class="txt" style="margin-top:8px"><b>${esc(t('Suara berbeda dari PC lain (yang tersimpan tetap dipakai)'))}:</b><br>${s.konflik.map(esc).join('<br>')}</div>`:''}
   <table style="margin-top:8px"><thead><tr><th>${t('Peran')}</th><th>${t('Suara')}</th><th>${t('Ciri')}</th></tr></thead><tbody>${Object.entries(s.cast||{}).map(([r,c])=>`<tr><td><b>${esc(r)}</b></td><td>${esc(c.voice)}</td><td class="m kecil">${esc(c.look)}</td></tr>`).join('')}</tbody></table></div>`).join('')
   :`<div class="card kosong"><div class="bulat">${ic('layers')}</div><b>${esc(t('Belum ada seri'))}</b>${esc(t('Seri dibuat otomatis saat video pertama diterjemahkan.'))}</div>`}
 async function hDubPc(){const pcs=await dubPcs();const tb=DUBINFO.terbaru,admin=!!DUBINFO.admin,hidup=pcs.filter(p=>p.tersambung);
@@ -240,13 +245,16 @@ async function hDubPc(){const pcs=await dubPcs();const tb=DUBINFO.terbaru,admin=
    ${tb?`<span class="b ac">${esc(t('Diterbitkan'))}: ${esc(tb.versi)} · ${esc(tb.waktu)}</span>`:`<span class="b">${esc(t('Belum ada yang diterbitkan'))}</span>`}</div>
   <p class="m kecil">${esc(t('PC yang tersambung memasang versi terbitan sendiri saat antreannya kosong (versi lama disimpan sebagai cadangan). Python/model baru tidak dipasang otomatis.'))}</p>
   ${tb&&tb.catatan?`<div class="txt" style="margin-bottom:10px">${esc(tb.catatan)}</div>`:''}
+  <p class="m kecil">${esc(t('PC admin menerbitkan sendiri saat nomor VERSION skill-nya naik.'))} · ${DUBINFO.telegram?`<span class="ok">${esc(t('Telegram tersambung'))}</span>`:esc(t('Telegram belum disambungkan (sambungkan bot di aplikasi OLTI admin)'))}</p>
   ${admin?`<div class="row"><select id="tPc">${hidup.map(p=>`<option value="${p.id}">${esc(p.label)} · ${esc(p.versi||'?')}</option>`).join('')}</select>
    <input id="tCatatan" placeholder="${esc(t('Catatan update (apa yang berubah)'))}" style="flex:1;min-width:240px">
    <button class="p" id="tGo" ${hidup.length?'':'disabled'}>${esc(t('Terbitkan update skill'))}</button></div><div id="tPesan" class="m kecil" style="margin-top:6px">${esc(t('Skill di PC yang dipilih dipaketkan apa adanya. Naikkan dulu nomor di berkas VERSION skill itu.'))}</div>`:''}</div>`;
  $('isi').innerHTML=`<h2>${t('Kesiapan PC')}</h2><p class="lead">${t('Semua PC yang bisa menjalankan Dubbing. Yang tersambung diperiksa langsung.')}</p>${kartuUpdate}<div class="grid" id="pIsi">${pcs.map(p=>`<div class="card" id="pc_${p.id}"><div class="row" style="justify-content:space-between"><b>${esc(p.label)}</b>
   <span class="b ${p.tersambung?'ok':''}">${esc(t(p.tersambung?'Tersambung':'Belum tersambung'))}</span></div>
   <div class="m kecil">${p.versi?`<b>${esc(p.versi)}</b>${tb&&p.versi!==tb.versi?` <span class="b wr">${esc(t('update'))} ${esc(tb.versi)}</span>`:tb?` <span class="b ok">${esc(t('terbaru'))}</span>`:''} · `:''}${esc(t('aktif'))} ${lalu(p.terlihat)}</div>
-  <div class="pemb m kecil"></div><div class="cek m kecil">${p.tersambung?t('Sedang memeriksa…'):t('Nyalakan MULAI_PANEL_DUBBING.vbs di PC ini.')}</div></div>`).join('')}</div>`;
+  ${p.ditolak?`<div class="txt err" style="margin:6px 0">${esc(t('Ditolak website'))} ${lalu(p.ditolak.waktu)}: ${esc(t(p.ditolak.alasan))} (${esc(p.ditolak.ip)})</div>`:''}
+  <div class="pemb m kecil"></div><div class="cek m kecil">${p.tersambung?t('Sedang memeriksa…'):t('Nyalakan MULAI_PANEL_DUBBING.vbs di PC ini.')}</div></div>`).join('')}</div>
+  ${Object.entries(DUBINFO.ditolak_lain||{}).map(([id,x])=>`<div class="card err">${esc(t('Ditolak website'))}: ${esc(id)} ${lalu(x.waktu)} · ${esc(t(x.alasan))} (${esc(x.ip)})</div>`).join('')}`;
  if($('tGo'))$('tGo').addEventListener('click',async()=>{if(!confirm(t('Terbitkan skill dari PC ini ke semua PC?')))return;$('tGo').disabled=true;$('tPesan').textContent=t('Membuat paket di PC itu…');
   try{const r=await api('/api/dub-terbit',{pc:$('tPc').value,catatan:$('tCatatan').value});$('tPesan').innerHTML=`<span class="ok">${esc(t('Diterbitkan'))}: ${esc(r.terbaru.versi)} (${Math.round(r.terbaru.ukuran/1024)} KB)</span>`;setTimeout(hDubPc,1200)}
   catch(e){$('tPesan').innerHTML=`<span class="err">${esc(e.message)}</span>`;$('tGo').disabled=false}});
