@@ -9,7 +9,7 @@ headers, request bodies limited to 1 MB, tokens never written to the log.
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
-import gzip, json, mimetypes, re, sys, threading, time, traceback
+import gzip, json, mimetypes, re, socket, sys, threading, time, traceback
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from oltiweb import config, auth as auth_mod, olti as olti_mod, api as api_mod, relay as relay_mod, dub as dub_mod
@@ -424,7 +424,16 @@ OFFLINE_PAGE = ('<!doctype html><html><head><meta charset="utf-8"><link rel="sty
 def main():
     cfg = config.load()
     app = App(cfg)
-    srv = ThreadingHTTPServer((cfg['host'], int(cfg['port'])), make_handler(app))
+    # 2026-10-15: on Windows SO_REUSEADDR let a second copy listen on the same port (two websites answered at random, a
+    # PC's relay and the browser met different copies → Antrean never filled). Exclusive port: a second copy stops here.
+    class Server(ThreadingHTTPServer):
+        allow_reuse_address = False
+        def server_bind(self):
+            if hasattr(socket, 'SO_EXCLUSIVEADDRUSE'): self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            super().server_bind()
+    try: srv = Server((cfg['host'], int(cfg['port'])), make_handler(app))
+    except OSError as e:
+        log(f'website tidak dinyalakan: port {cfg["port"]} sudah dipakai (website lain sudah berjalan?) — {e}'); return
     threading.Thread(target=app.dub_pantau, daemon=True, name='dub_pantau').start()
     log(f'website dinyalakan di {cfg["host"]}:{cfg["port"]}')
     print(f'Website OLTI berjalan di port {cfg["port"]} ({cfg.get("alamat_publik") or "lokal"})', flush=True)
