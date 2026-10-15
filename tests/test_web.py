@@ -120,6 +120,7 @@ class ServerTests(unittest.TestCase):
         code, d, _ = self.req('/api/dub/EDITOR_2/status', cookie=ava); t.join()
         self.assertEqual(code, 200); self.assertEqual(d['items'], [])
         self.assertEqual(self.req('/api/dub/EDITOR_2/../status', cookie=ava)[0], 404)        # only plain action names
+        self.assertEqual(self.req('/api/dub/EDITOR_2/aksi', {'op': 'gpu'}, cookie=ava)[0], 403)   # GPU install: admins only
         import time as _t; t0 = _t.time()                                                   # 2026-10-15: next look comes from the
         code, d, _ = self.req('/api/dub/EDITOR_2/status', cookie=ava)                       # website's copy at once, no PC answer needed
         self.assertEqual((code, d['items']), (200, [])); self.assertIn('umur', d); self.assertLess(_t.time() - t0, 2)

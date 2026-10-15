@@ -282,7 +282,13 @@ async function hDubPc(){const pcs=await dubPcs();const tb=DUBINFO.terbaru,admin=
  for(const p of hidup){try{const k=await api('/api/dub/'+p.id+'/kesiapan');if(HAL!=='dub_pc')return;const box=$('pc_'+p.id);
    const pb=k.pembaruan||{};box.querySelector('.pemb').innerHTML=(pb.keadaan?`<span class="b ${/gagal/.test(pb.keadaan)?'er':'ac'}">${esc(t('Pembaruan'))} ${esc(pb.versi)}: ${esc(t(pb.keadaan))}</span> `:'')+
     (k.cadangan&&admin?`<button class="sm" data-kembali="${p.id}">${esc(t('Kembali ke'))} ${esc(k.cadangan)}</button>`:'');
-   box.querySelector('.cek').innerHTML=`<ul class="cekList">${k.cek.map(c=>`<li class="${c.ok?'ok':'err'}"><span>${c.ok?'✓':'✗'}</span><b>${esc(t(c.nama))}</b><span class="m">${esc(c.ket)}</span></li>`).join('')}</ul>`;
+   const g=k.gpu||{},gp=g.pasang||{},jalan=['mengunduh','menunggu saat aman','memasang'].includes(gp.keadaan);
+   box.querySelector('.cek').innerHTML=`<ul class="cekList">${k.cek.map(c=>`<li class="${c.ok?'ok':'err'}"><span>${c.ok?'✓':'✗'}</span><b>${esc(t(c.nama))}</b><span class="m">${esc(c.ket)}</span></li>`).join('')}</ul>`+
+    (gp.keadaan?`<div class="txt ${gp.keadaan==='gagal'?'err':''}" style="margin-top:6px">${esc(t('Pasang GPU'))}: <b>${esc(t(gp.keadaan))}</b> ${esc(gp.pesan||'')}</div>`:'')+
+    (admin&&g.nama&&!g.cuda&&!jalan?`<button class="sm p" style="margin-top:6px" data-gpu="${p.id}">${esc(t('Pasang GPU'))} (±3 GB)</button>`:'');
+   const gb=box.querySelector('[data-gpu]');if(gb)gb.addEventListener('click',async()=>{
+    if(!confirm(t('Pasang GPU di PC ini? Paket ±3 GB diunduh sambil antrean tetap berjalan, lalu dipasang saat langkah pemisahan suara tidak berjalan.')))return;
+    gb.disabled=true;try{const r=await api('/api/dub/'+p.id+'/aksi',{op:'gpu'});alert(r.pesan)}catch(e){alert(e.message)}setTimeout(hDubPc,3000)});
    const kb=box.querySelector('[data-kembali]');if(kb)kb.addEventListener('click',async()=>{if(!confirm(t('Kembalikan skill di PC ini ke versi sebelumnya? Panel menyala ulang sendiri.')))return;
     kb.disabled=true;try{const r=await api('/api/dub/'+p.id+'/aksi',{op:'kembali'});alert(r.pesan)}catch(e){alert(e.message)}setTimeout(hDubPc,8000)})}
   catch(e){$('pc_'+p.id).querySelector('.cek').innerHTML=`<span class="err">${esc(e.message)}</span>`}}}

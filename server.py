@@ -258,6 +258,10 @@ def make_handler(app):
             if not p: return self.send_json(401, {'ok': False, 'error': 'Silakan masuk dulu.'})
             # a video uploaded from the browser goes to that PC in 8 MB parts (/unggah), everything else is small JSON
             body = self.raw_body(MAX_PART if rest == '/unggah' else MAX_BODY) if method == 'POST' else b''
+            if method == 'POST' and rest == '/aksi' and p['peran'] != 'admin':   # 2026-10-15: GPU install and skill rollback are admin-only
+                try: op = json.loads(body.decode('utf-8') or '{}').get('op')
+                except (ValueError, AttributeError): op = None
+                if op in ('gpu', 'kembali'): return self.send_json(403, {'ok': False, 'error': 'Hanya admin.'})
             c = app.dub_status.get(editor)
             if method == 'GET' and rest == '/status' and c and time.time() - c['waktu'] < 120 and app.dub.online(editor):
                 app.dub_segarkan(editor)                      # answer with the last known state at once, refresh behind
