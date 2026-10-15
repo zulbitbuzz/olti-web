@@ -298,7 +298,10 @@ def make_handler(app):
                 t = dub_terbaru()
                 return self.send_json(200, {'ok': True, 'permintaan': app.dub.take(editor, b.get('versi'), b.get('tunggu') or 25),
                                             'skill': {k: t[k] for k in ('versi', 'sha256', 'ukuran')} if t else None,
-                                            'seri': app.seri.versions()})
+                                            'seri': app.seri.versions(),
+                                            # 2026-10-15 (PC Gista: name lookup of ZUL-KANTOR gives no IPv4 there, every connection
+                                            # waits 21 s): the website's own address this panel reached, so it can connect to it directly
+                                            'alamat_web': self.connection.getsockname()[0]})
             if path == '/dub-relay/seri-ambil': return self.send_json(200, dict(app.seri.get(b.get('nama')), ok=True))
             if path == '/dub-relay/seri-kirim':
                 versi, konflik = app.seri.merge(b.get('nama'), b.get('series'), b.get('prompt'), editor)
