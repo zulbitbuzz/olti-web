@@ -59,6 +59,7 @@ class ServerTests(unittest.TestCase):
         for u in ('admin', 'ava', 'boss'): cls.auth.accept(cls.auth.invite(u), 'password ' + u + ' panjang', 'id_' + u)
         app = S.App({'nama_situs': 'T', 'alamat_publik': '', 'https_saja': False}, auth=cls.auth, olti=O.Olti('http://x', master='m' * 64, opener=cls.fake))
         app.seri = D.Seri(Path(cls.d) / 'dub_seri')                                       # never the real data/
+        app.dub_status_dir = Path(cls.d) / 'dub_status'
         cls.app = app
         cls.srv = ThreadingHTTPServer(('127.0.0.1', 0), S.make_handler(app)); cls.port = cls.srv.server_address[1]
         threading.Thread(target=cls.srv.serve_forever, daemon=True).start()

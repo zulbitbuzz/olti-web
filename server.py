@@ -61,6 +61,7 @@ class App:
         # 2026-10-15 (the user: Antrean stayed empty > 5 s while Gista's PC was busy): the last /status of every connected
         # panel, refreshed in the background, so the Antrean page answers at once and never waits for a busy PC
         self.dub_status, self.dub_sibuk, self.dub_lock = {}, set(), threading.Lock()
+        self.dub_status_dir = ROOT / 'data' / 'dub_status'
 
     def dub_segarkan(self, editor):
         """Ask that PC's panel for /status in the background (at most one at a time per PC)."""
@@ -71,13 +72,22 @@ class App:
             t = time.time()
             try:
                 a = self.dub.request(editor, 'GET', '/status', '', b'', timeout=120)
-                if a['status'] == 200: self.dub_status[editor] = {'waktu': time.time(), 'body': a['body']}
+                if a['status'] == 200: self.dub_simpan_status(editor, a['body'])
                 if time.time() - t > 10: log(f'dub {editor} /status lambat dijawab PC: {time.time() - t:.0f} dtk')
             except relay_mod.Offline: pass
             except Exception as e: log(f'dub {editor} /status galat: {type(e).__name__}: {e}')
             finally:
                 with self.dub_lock: self.dub_sibuk.discard(editor)
         threading.Thread(target=go, daemon=True).start()
+
+    def dub_simpan_status(self, editor, body):
+        """Keep the last /status of that PC in memory and on this computer (data/dub_status/<PC>.json, never in Git):
+        lets the admin (and Claude on this PC) see an editor PC's queue, estimates and step speeds without its files."""
+        self.dub_status[editor] = {'waktu': time.time(), 'body': body}
+        try:
+            d = self.dub_status_dir; d.mkdir(parents=True, exist_ok=True)
+            (d / f'{editor}.json').write_bytes(body)
+        except OSError: pass
 
     def dub_pantau(self):
         """Every 10 s: refresh /status of every connected Dubbing panel."""
@@ -261,7 +271,7 @@ def make_handler(app):
             except relay_mod.Offline as e:
                 return self.send_json(503, {'ok': False, 'error': DUB_OFFLINE if 'belum tersambung' in str(e) else str(e)})
             if method == 'POST' and rest != '/unggah': log(f'dub {editor} {rest} oleh {p["user"]} -> {a["status"]}')
-            if method == 'GET' and rest == '/status' and a['status'] == 200: app.dub_status[editor] = {'waktu': time.time(), 'body': a['body']}
+            if method == 'GET' and rest == '/status' and a['status'] == 200: app.dub_simpan_status(editor, a['body'])
             if method == 'GET' and time.time() - t0 > 10: log(f'dub {editor} {rest} lambat dijawab PC: {time.time() - t0:.0f} dtk')
             if method == 'POST' and rest in ('/tambah', '/aksi', '/unggah'): app.dub_segarkan(editor)   # the queue changed
             return self.send_raw(a['status'], a['ctype'], a['body'], kind='api', extra=a.get('headers'))
