@@ -168,3 +168,9 @@ main.penuh{padding:0;max-width:none;display:flex;flex-direction:column;height:ca
  main{padding:18px 16px 40px} .hero{padding:22px} .hero h1{font-size:24px} .sapa{min-width:0;width:100%}
  main.penuh{height:calc(100vh - 160px)}
 }
+
+/* Dubbing queue: what runs now + estimated finish (2026-10-15) */
+.eta{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--ac-bg,rgba(59,130,246,.08));font-size:13px}
+.eta .putar{display:inline-block;animation:putar 1.2s linear infinite}
+@keyframes putar{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.eta .putar{animation:none}}

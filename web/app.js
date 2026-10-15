@@ -147,6 +147,14 @@ const TAHAP=['Antre','Persiapan','Terjemahan','Render','Selesai'];
 const LANGKAH={'트랙 확인':'Cek trek audio','자막 읽기':'Membaca subtitle','음원 분리':'Memisahkan suara dan BGM','화자 묶기':'Mengenali pembicara','창 글자 찾기':'Mencari teks panel',
  '화면 모음':'Gambar wajah per dialog','번역 시트':'Tabel terjemahan','더빙(TTS)':'Dubbing Typecast','렌더':'Render video','검수':'QC','SRT':'Subtitle SRT','캡컷':'Draf CapCut','대본 표':'Tabel naskah'};
 const langkah=s=>{const m=String(s||'').match(/^(.*?)(_Part\d+of\d+)?$/);return t(LANGKAH[m[1]]||m[1])+(m[2]?' · '+m[2].slice(1):'')};
+// estimated time (panel dub-1.6+: perkiraan {durasi, sisa, langkah, mulai}); older panels send nothing → nothing shown
+const durasiTeks=d=>{const m=Math.max(1,Math.round(d/60));return m<60?m+' '+t('mnt'):Math.floor(m/60)+' '+t('jam')+(m%60?' '+(m%60)+' '+t('mnt'):'')};
+function etaHtml(it,umur){const p=it.perkiraan||{};if(!p.sisa)return '';
+ const sisa=Math.max(0,p.sisa-(umur||0)),jam=new Date(Date.now()+sisa*1000).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+ if(['queued'].includes(it.status))return `<div class="m kecil">${esc(t('Video'))} ${durasiTeks(p.durasi)} · ${esc(t('lama proses ±'))}${durasiTeks(sisa)} ${esc(t('setelah gilirannya tiba'))}</div>`;
+ const kerja=p.langkah==='Claude'?t('Claude sedang menerjemahkan'):p.langkah?langkah(p.langkah):t(DST[it.status]?DST[it.status][0]:'');
+ return `<div class="eta"><span class="putar">⟳</span><b>${esc(kerja)}</b>${p.mulai?` · ${esc(t('berjalan'))} ${durasiTeks(Date.now()/1000-p.mulai)}`:''}
+  <span style="flex:1"></span><span>${esc(t('perkiraan selesai'))} <b>±${durasiTeks(sisa)}</b> ${esc(t('lagi'))} (${esc(t('pukul'))} ${esc(jam)})</span></div>`}
 function tahapHtml(st){const i=(DST[st]||['','',0])[2];return `<div class="tahap">${TAHAP.map((n,k)=>`<span class="${i<0?'':k<i?'lewat':k===i?'kini':''}">${esc(t(n))}</span>`).join('')}</div>`}
 const namaVideo=v=>String(v||'').split(/[\\/]/).pop();
 async function hDubBuat(){const pcs=await dubPcs();const pc=pcs.find(p=>p.id===DUBPC);
@@ -186,12 +194,16 @@ async function hDubBuat(){const pcs=await dubPcs();const pc=pcs.find(p=>p.id===D
 async function hDubAntrean(){const pcs=await dubPcs();
  const draw=async()=>{let d;try{d=await dubApi('/status')}catch(e){if(HAL!=='dub_antrean')return;$('qIsi').innerHTML=`<div class="card kosong"><div class="bulat">${ic('monitor')}</div><b>${esc(t('PC ini belum tersambung'))}</b>${esc(e.message)}</div>`;return}
   if(HAL!=='dub_antrean')return;
+  if($('qMati'))$('qMati').remove();
   $('qHead').innerHTML=`<span class="b ${d.worker?'ok':''}">${esc(t(d.worker?'Antrean berjalan':'Antrean berhenti'))}</span><span class="b ${d.claude.keadaan==='berjalan'?'ac':''}">Claude: ${esc(d.claude.keadaan==='berjalan'?t('bekerja')+' · '+d.claude.tag:t('menunggu'))}</span>
    <span class="m kecil">${esc(d.claude.pesan||'')}</span><span style="flex:1"></span>${d.umur>15?`<span class="m kecil">${esc(t('diperbarui'))} ${lalu(Date.now()/1000-d.umur)}</span>`:''}<button class="sm" data-op="${d.worker?'stop':'start'}">${esc(t(d.worker?'Hentikan antrean':'Jalankan antrean'))}</button>`;
+  const nunggu=d.items.filter(it=>['queued','prepping','ready','rendering'].includes(it.status)).length;
+  if(!d.worker&&nunggu&&!d.worker_stop)$('qHead').insertAdjacentHTML('afterend',`<div class="card err" id="qMati"><b>${esc(t('Antrean berhenti padahal masih ada video.'))}</b> ${esc(t('Tekan Jalankan antrean. Panel dub-1.6 ke atas menyalakannya lagi sendiri dalam 30 detik.'))}
+   ${(d.worker_log||[]).length?`<details style="margin-top:6px"><summary class="kecil">${esc(t('Catatan terakhir pekerja antrean'))}</summary><pre class="kecil" style="white-space:pre-wrap">${esc(d.worker_log.join('\n'))}</pre></details>`:''}</div>`);
   const gagal=d.claude_gagal||{};
   $('qIsi').innerHTML=d.items.length?d.items.slice().reverse().map(it=>{const s=DST[it.status]||[it.status,'',0];
    return `<div class="card antre"><div class="row" style="justify-content:space-between"><div><b>${esc(it.tag)}</b><div class="m kecil">${esc(it.video)}</div></div><span class="b ${s[1]}">${esc(t(s[0]))}</span></div>
-    ${tahapHtml(it.status)}${it.step&&['prepping','rendering'].includes(it.status)?`<div class="m kecil">⟳ ${esc(langkah(it.step))}</div>`:''}${it.error?`<div class="err kecil">${esc(it.error)}</div>`:''}
+    ${tahapHtml(it.status)}${etaHtml(it,d.umur)||(it.step&&['prepping','rendering'].includes(it.status)?`<div class="m kecil">⟳ ${esc(langkah(it.step))}</div>`:'')}${it.error?`<div class="err kecil">${esc(it.error)}</div>`:''}
     ${(gagal[it.tag]||0)>=2&&['prepped','needs_split'].includes(it.status)?`<div class="err kecil">${esc(t('Claude gagal menyelesaikan video ini dua kali. Log di PC:'))} ~/.cndub/queue/logs/${esc(it.tag)}.claude.log</div>`:''}
     <div class="row" style="margin-top:8px">${(gagal[it.tag]||0)>=2?`<button class="sm p" data-op="claude" data-tag="${esc(it.tag)}">${esc(t('Coba Claude lagi'))}</button>`:''}${it.status==='done'?`<button class="sm p" data-hasil="${esc(it.tag)}">${esc(t('Lihat hasil'))}</button>`:''}${it.status==='error'?`<button class="sm" data-op="retry" data-tag="${esc(it.tag)}">${esc(t('Ulangi'))}</button>`:''}
     <button class="sm" data-op="remove" data-tag="${esc(it.tag)}">${esc(t('Hapus dari antrean'))}</button><span class="m kecil" style="margin-left:auto">${esc(it.updated||'')}</span></div></div>`}).join('')
