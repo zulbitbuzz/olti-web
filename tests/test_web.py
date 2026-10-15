@@ -119,6 +119,9 @@ class ServerTests(unittest.TestCase):
         code, d, _ = self.req('/api/dub/EDITOR_2/status', cookie=ava); t.join()
         self.assertEqual(code, 200); self.assertEqual(d['items'], [])
         self.assertEqual(self.req('/api/dub/EDITOR_2/../status', cookie=ava)[0], 404)        # only plain action names
+        import time as _t; t0 = _t.time()                                                   # 2026-10-15: next look comes from the
+        code, d, _ = self.req('/api/dub/EDITOR_2/status', cookie=ava)                       # website's copy at once, no PC answer needed
+        self.assertEqual((code, d['items']), (200, [])); self.assertIn('umur', d); self.assertLess(_t.time() - t0, 2)
     def test_dubbing_series_refusals_publish_news(self):   # web v1.1
         ava = self.login('ava')
         e2 = {'X-OLTI-Editor': 'EDITOR_2', 'X-OLTI-Key': self.app.olti.key('EDITOR_2')}

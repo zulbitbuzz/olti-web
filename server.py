@@ -9,7 +9,7 @@ headers, request bodies limited to 1 MB, tokens never written to the log.
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
-import gzip, json, mimetypes, re, sys, time, traceback
+import gzip, json, mimetypes, re, sys, threading, time, traceback
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from oltiweb import config, auth as auth_mod, olti as olti_mod, api as api_mod, relay as relay_mod, dub as dub_mod
@@ -58,6 +58,33 @@ class App:
         self.seri = dub_mod.Seri(ROOT / 'data' / 'dub_seri')            # one series book for every PC (2026-10-14)
         self.tg = dub_mod.Telegram(cfg.get('olti_folder_admin'), log)    # the OLTI bot, for finished / failed dubbings
         self.dub_tolak = {}   # refused Dubbing panels: id -> {waktu, ip, alasan} (shown on Kesiapan PC)
+        # 2026-10-15 (the user: Antrean stayed empty > 5 s while Gista's PC was busy): the last /status of every connected
+        # panel, refreshed in the background, so the Antrean page answers at once and never waits for a busy PC
+        self.dub_status, self.dub_sibuk, self.dub_lock = {}, set(), threading.Lock()
+
+    def dub_segarkan(self, editor):
+        """Ask that PC's panel for /status in the background (at most one at a time per PC)."""
+        with self.dub_lock:
+            if editor in self.dub_sibuk: return
+            self.dub_sibuk.add(editor)
+        def go():
+            t = time.time()
+            try:
+                a = self.dub.request(editor, 'GET', '/status', '', b'', timeout=120)
+                if a['status'] == 200: self.dub_status[editor] = {'waktu': time.time(), 'body': a['body']}
+                if time.time() - t > 10: log(f'dub {editor} /status lambat dijawab PC: {time.time() - t:.0f} dtk')
+            except relay_mod.Offline: pass
+            except Exception as e: log(f'dub {editor} /status galat: {type(e).__name__}: {e}')
+            finally:
+                with self.dub_lock: self.dub_sibuk.discard(editor)
+        threading.Thread(target=go, daemon=True).start()
+
+    def dub_pantau(self):
+        """Every 10 s: refresh /status of every connected Dubbing panel."""
+        while True:
+            for e in list(self.dub.editors):
+                if self.dub.online(e): self.dub_segarkan(e)
+            time.sleep(10)
 
 def dub_terbaru():
     """The newest published Dubbing skill (versi, sha256, ukuran, catatan, waktu, dari) or None."""
@@ -221,10 +248,22 @@ def make_handler(app):
             if not p: return self.send_json(401, {'ok': False, 'error': 'Silakan masuk dulu.'})
             # a video uploaded from the browser goes to that PC in 8 MB parts (/unggah), everything else is small JSON
             body = self.raw_body(MAX_PART if rest == '/unggah' else MAX_BODY) if method == 'POST' else b''
+            c = app.dub_status.get(editor)
+            if method == 'GET' and rest == '/status' and c and time.time() - c['waktu'] < 120 and app.dub.online(editor):
+                app.dub_segarkan(editor)                      # answer with the last known state at once, refresh behind
+                try: d = json.loads(c['body'].decode('utf-8'))
+                except ValueError: d = None
+                if isinstance(d, dict):
+                    d['umur'] = round(time.time() - c['waktu'])
+                    return self.send_json(200, d)
+            t0 = time.time()
             try: a = app.dub.request(editor, method, rest, u.query, body, timeout=180, range_=self.headers.get('Range') if rest == '/berkas' else None)
             except relay_mod.Offline as e:
                 return self.send_json(503, {'ok': False, 'error': DUB_OFFLINE if 'belum tersambung' in str(e) else str(e)})
             if method == 'POST' and rest != '/unggah': log(f'dub {editor} {rest} oleh {p["user"]} -> {a["status"]}')
+            if method == 'GET' and rest == '/status' and a['status'] == 200: app.dub_status[editor] = {'waktu': time.time(), 'body': a['body']}
+            if method == 'GET' and time.time() - t0 > 10: log(f'dub {editor} {rest} lambat dijawab PC: {time.time() - t0:.0f} dtk')
+            if method == 'POST' and rest in ('/tambah', '/aksi', '/unggah'): app.dub_segarkan(editor)   # the queue changed
             return self.send_raw(a['status'], a['ctype'], a['body'], kind='api', extra=a.get('headers'))
 
         def dub_relay(self, path):
@@ -386,6 +425,7 @@ def main():
     cfg = config.load()
     app = App(cfg)
     srv = ThreadingHTTPServer((cfg['host'], int(cfg['port'])), make_handler(app))
+    threading.Thread(target=app.dub_pantau, daemon=True, name='dub_pantau').start()
     log(f'website dinyalakan di {cfg["host"]}:{cfg["port"]}')
     print(f'Website OLTI berjalan di port {cfg["port"]} ({cfg.get("alamat_publik") or "lokal"})', flush=True)
     srv.serve_forever()

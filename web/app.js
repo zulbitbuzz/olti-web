@@ -187,7 +187,7 @@ async function hDubAntrean(){const pcs=await dubPcs();
  const draw=async()=>{let d;try{d=await dubApi('/status')}catch(e){if(HAL!=='dub_antrean')return;$('qIsi').innerHTML=`<div class="card kosong"><div class="bulat">${ic('monitor')}</div><b>${esc(t('PC ini belum tersambung'))}</b>${esc(e.message)}</div>`;return}
   if(HAL!=='dub_antrean')return;
   $('qHead').innerHTML=`<span class="b ${d.worker?'ok':''}">${esc(t(d.worker?'Antrean berjalan':'Antrean berhenti'))}</span><span class="b ${d.claude.keadaan==='berjalan'?'ac':''}">Claude: ${esc(d.claude.keadaan==='berjalan'?t('bekerja')+' · '+d.claude.tag:t('menunggu'))}</span>
-   <span class="m kecil">${esc(d.claude.pesan||'')}</span><span style="flex:1"></span><button class="sm" data-op="${d.worker?'stop':'start'}">${esc(t(d.worker?'Hentikan antrean':'Jalankan antrean'))}</button>`;
+   <span class="m kecil">${esc(d.claude.pesan||'')}</span><span style="flex:1"></span>${d.umur>15?`<span class="m kecil">${esc(t('diperbarui'))} ${lalu(Date.now()/1000-d.umur)}</span>`:''}<button class="sm" data-op="${d.worker?'stop':'start'}">${esc(t(d.worker?'Hentikan antrean':'Jalankan antrean'))}</button>`;
   const gagal=d.claude_gagal||{};
   $('qIsi').innerHTML=d.items.length?d.items.slice().reverse().map(it=>{const s=DST[it.status]||[it.status,'',0];
    return `<div class="card antre"><div class="row" style="justify-content:space-between"><div><b>${esc(it.tag)}</b><div class="m kecil">${esc(it.video)}</div></div><span class="b ${s[1]}">${esc(t(s[0]))}</span></div>
@@ -199,7 +199,7 @@ async function hDubAntrean(){const pcs=await dubPcs();
   $('isi').querySelectorAll('[data-op]').forEach(b=>b.addEventListener('click',async()=>{if(b.dataset.op==='remove'&&!confirm(t('Hapus video ini dari antrean? Berkas hasil tidak ikut terhapus.')))return;
    b.disabled=true;try{await dubApi('/aksi',{op:b.dataset.op,tag:b.dataset.tag||''})}catch(e){alert(e.message)}draw()}));
   $('isi').querySelectorAll('[data-hasil]').forEach(b=>b.addEventListener('click',()=>{DUBTAG=b.dataset.hasil;buka('dub_hasil')}))};
- $('isi').innerHTML=`<h2>${t('Antrean')}</h2><p class="lead">${t('Diperbarui otomatis setiap 5 detik.')}</p><div class="row" style="margin-bottom:14px">${pcPilih(pcs)}</div><div class="card row" id="qHead"></div><div id="qIsi"></div>`;
+ $('isi').innerHTML=`<h2>${t('Antrean')}</h2><p class="lead">${t('Diperbarui otomatis setiap 5 detik.')}</p><div class="row" style="margin-bottom:14px">${pcPilih(pcs)}</div><div class="card row" id="qHead"><span class="m">${esc(t('Menunggu jawaban dari PC itu… (bisa lebih lama bila PC sedang memproses video)'))}</span></div><div id="qIsi"></div>`;
  ikatPc(hDubAntrean);await draw();TIMER=setInterval(()=>draw().catch(()=>{}),5000)}
 let DUBTAG='';
 // copy: navigator.clipboard only works on https/localhost; on http://ZUL-KANTOR:8080 fall back to a hidden textarea
