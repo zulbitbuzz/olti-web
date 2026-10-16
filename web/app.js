@@ -145,7 +145,7 @@ function ikatPc(ulang){const s=$('dubPc');if(s)s.addEventListener('change',()=>{
 const dubApi=(p,b)=>api('/api/dub/'+DUBPC+p,b);
 const berkasUrl=(tag,nama)=>'/api/dub/'+DUBPC+'/berkas?'+new URLSearchParams({tag,nama});
 const DST={queued:['Menunggu giliran','',0],prepping:['Mesin menyiapkan','ac',1],prepped:['Claude menerjemahkan','ac',2],ready:['Menunggu render','ac',3],
- rendering:['Dubbing, render, QC','ac',3],needs_split:['Claude membagi video','wr',3],done:['Selesai','ok',4],error:['Gagal','er',-1],paused:['Dijeda','wr',-1]};
+ rendering:['Dubbing, render, QC','ac',3],needs_split:['Claude membagi video','wr',3],done:['Selesai','ok',4],error:['Gagal','er',-1],paused:['Dijeda','wr',-1],split:['Dibagi','ok',1]};
 const TAHAP=['Antre','Persiapan','Terjemahan','Render','Selesai'];
 // step names come from cd_queue.py (Korean); shown in the website's language
 const LANGKAH={'트랙 확인':'Cek trek audio','자막 읽기':'Membaca subtitle','음원 분리':'Memisahkan suara dan BGM','화자 묶기':'Mengenali pembicara','창 글자 찾기':'Mencari teks panel',
@@ -207,7 +207,9 @@ async function hDubAntrean(){const pcs=await dubPcs();
    ${(d.worker_log||[]).length?`<details style="margin-top:6px"><summary class="kecil">${esc(t('Catatan terakhir pekerja antrean'))}</summary><pre class="kecil" style="white-space:pre-wrap">${esc(d.worker_log.join('\n'))}</pre></details>`:''}</div>`);
   const gagal=d.claude_gagal||{};const bisaJeda=angkaVersi(d.versi)>=angkaVersi('dub-1.7');
   $('qIsi').innerHTML=d.items.length?d.items.slice().reverse().map(it=>{const s=DST[it.status]||[it.status,'',0];
-   return `<div class="card antre"><div class="row" style="justify-content:space-between"><div><b>${esc(it.tag)}</b><div class="m kecil">${esc(it.video)}</div></div><span>${it.priority&&['queued','ready','paused'].includes(it.status)?`<span class="b ac">${esc(t('Diutamakan'))}</span> `:''}<span class="b ${s[1]}">${esc(t(s[0]))}</span></span></div>
+   const bag=it.bagian&&it.bagian.length===2?`<span class="b ac" style="margin-right:6px">${esc(t('Bagian'))} ${it.bagian[0]}/${it.bagian[1]}</span>`:'';
+   const nama=it.induk?String(it.tag).replace(/_Bagian\d+of\d+$/,''):it.tag;
+   return `<div class="card antre"><div class="row" style="justify-content:space-between"><div>${bag}<b>${esc(nama)}</b><div class="m kecil">${esc(it.induk?t('Potongan otomatis dari video panjang'):it.video)}</div>${it.status==='split'?`<div class="m kecil">${esc(t('Video panjang ini dibagi menjadi'))} ${it.bagian_n||''} ${esc(t('bagian; tiap bagian diproses sendiri di bawah.'))}</div>`:''}</div><span>${it.priority&&['queued','ready','paused'].includes(it.status)?`<span class="b ac">${esc(t('Diutamakan'))}</span> `:''}<span class="b ${s[1]}">${esc(t(s[0]))}</span></span></div>
     ${tahapHtml(it.status==='paused'?(it.status_before||'queued'):it.status)}${etaHtml(it,d.umur)||(it.step&&['prepping','rendering'].includes(it.status)?`<div class="m kecil">⟳ ${esc(langkah(it.step))}</div>`:'')}${it.error?`<div class="err kecil">${esc(it.error)}</div>`:''}${it.log_galat?`<details style="margin-top:4px"><summary class="kecil">${esc(t('Lihat catatan kegagalan'))}</summary><pre class="kecil" style="white-space:pre-wrap;max-height:260px;overflow:auto">${esc(it.log_galat)}</pre></details>`:''}
     ${(gagal[it.tag]||0)>=2&&['prepped','needs_split'].includes(it.status)?`<div class="err kecil">${esc(t('Claude gagal menyelesaikan video ini dua kali. Log di PC:'))} ~/.cndub/queue/logs/${esc(it.tag)}.claude.log</div>`:''}
     <div class="row" style="margin-top:8px">${(gagal[it.tag]||0)>=2?`<button class="sm p" data-op="claude" data-tag="${esc(it.tag)}">${esc(t('Coba Claude lagi'))}</button>`:''}${it.status==='done'?`<button class="sm p" data-hasil="${esc(it.tag)}">${esc(t('Lihat hasil'))}</button>`:''}${it.status==='error'?`<button class="sm" data-op="retry" data-tag="${esc(it.tag)}">${esc(t('Ulangi'))}</button>`:''}
