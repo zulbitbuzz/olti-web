@@ -143,6 +143,8 @@ class ServerTests(unittest.TestCase):
         self.assertFalse((Path(self.d) / 'x').exists())
         code, d, _ = self.req('/api/dub/seri', cookie=ava); self.assertEqual(code, 200)
         a = next(x for x in d['seri'] if x['seri'] == 'Seri A'); self.assertEqual((a['versi'], a['prompt'], len(a['konflik'])), (2, True, 1))
+        self.req('/dub-relay/seri-kirim', {'nama': 'Seri A', 'series': {'cast': {'주인공': {'voice': 'Doyoon', 'act_fixed': True}}}}, headers=e2)
+        self.assertTrue(self.req('/dub-relay/seri-ambil', {'nama': 'Seri A'}, headers=e4)[1]['series']['cast']['주인공']['act_fixed'])   # new field on a known role is added
         # a refused panel is remembered with the reason and shown on Kesiapan PC
         self.assertEqual(self.req('/dub-relay/ambil', {'tunggu': 0}, headers={'X-OLTI-Editor': 'EDITOR_5', 'X-OLTI-Key': 'salah'})[1]['error'],
                          'Ditolak website: kunci OLTI di PC itu tidak cocok')

@@ -56,8 +56,11 @@ class Seri:
                 have = dict(new.get(key) or {})
                 for k, v in (incoming.get(key) or {}).items():
                     if k not in have: have[k] = v
-                    elif key == 'cast' and isinstance(v, dict) and isinstance(have[k], dict) and v.get('voice') and v.get('voice') != have[k].get('voice'):
-                        konflik.append(f'{k}: tetap {have[k].get("voice")} (PC {who} mengirim {v.get("voice")})')
+                    elif key == 'cast' and isinstance(v, dict) and isinstance(have[k], dict):
+                        if v.get('voice') and v.get('voice') != have[k].get('voice'):
+                            konflik.append(f'{k}: tetap {have[k].get("voice")} (PC {who} mengirim {v.get("voice")})')
+                        for f, fv in v.items():            # 2026-10-16: new fields on a known role (act_fixed, look, why) are added, never changed
+                            if f not in have[k]: have[k] = dict(have[k], **{f: fv})
                 new[key] = have
             for k, v in incoming.items():
                 if k not in new or (k in ('title', 'note') and not new.get(k)): new[k] = v
