@@ -96,6 +96,10 @@ class App:
                 if self.dub.online(e): self.dub_segarkan(e)
             time.sleep(10)
 
+def dub_kunci_deepseek():
+    try: return (Path.home() / '.deepseek' / 'api_key.txt').read_text(encoding='utf-8-sig').strip() or None
+    except OSError: return None
+
 def dub_terbaru():
     """The newest published Dubbing skill (versi, sha256, ukuran, catatan, waktu, dari) or None."""
     try: return json.loads((DUB_PAKET / 'terbaru.json').read_text(encoding='utf-8'))
@@ -301,7 +305,9 @@ def make_handler(app):
                                             'seri': app.seri.versions(),
                                             # 2026-10-15 (PC Gista: name lookup of ZUL-KANTOR gives no IPv4 there, every connection
                                             # waits 21 s): the website's own address this panel reached, so it can connect to it directly
-                                            'alamat_web': self.connection.getsockname()[0]})
+                                            'alamat_web': self.connection.getsockname()[0],
+                                            # 2026-10-20: the DeepSeek API key kept on this (admin) PC goes to every signed panel, never logged
+                                            'kunci_deepseek': dub_kunci_deepseek()})
             if path == '/dub-relay/seri-ambil': return self.send_json(200, dict(app.seri.get(b.get('nama')), ok=True))
             if path == '/dub-relay/seri-kirim':
                 versi, konflik = app.seri.merge(b.get('nama'), b.get('series'), b.get('prompt'), editor)
