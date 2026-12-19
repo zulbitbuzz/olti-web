@@ -1,6 +1,6 @@
 # OLTI website workspace
 
-The web front of OLTI (the boss's request 2; plan "Jalan A" approved by the user 2026-10-07, started 2026-10-12). Lives in D:\Zul\#WEBSITEOLTI (user's choice), Git remote https://github.com/zulbitbuzz/olti-web.git (private). The OLTI app itself lives in C:\Users\MSI\Documents\Codex\2026-09-23\referenced-chatgpt-conversation-this-is-an-4\outputs\OLTI_LOCAL (its CLAUDE.md has the full history and rules).
+The web front of OLTI (the boss's request 2; plan "Jalan A" approved by the user 2026-10-07, started 2026-10-12). Lives in D:\Zul\#WEBSITEOLTI (user's choice), Git remote https://github.com/zulbitbuzz/olti-web.git (private). The OLTI app itself lives in D:\Zul\#OLTIAPPS\OLTI_LOCAL (its CLAUDE.md has the full history and rules).
 
 Rules:
 - The OLTI app must never be disturbed: the website is a separate program (port 8080) that only talks to the LAN server through its protocol; changes to lan_server.py happen in the OLTI repo, restart it only while no editor job runs and ALWAYS via explorer.exe + the Startup shortcut (never from a Claude task).
